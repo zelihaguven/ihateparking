@@ -79,6 +79,8 @@ Bir sürüm ancak tüm kriterler aynı ölçüm kümesinde sağlanırsa "tamamla
 
 ## 6. Yol haritası
 
+Ne yapıldığı, neden yapıldığı ve sonuçları: [roadmap.md](roadmap.md).
+
 Her aşamada en üst öncelik doğru parktır: 0 yanlış park, 0 çarpışma, ≥ %95 başarı. Yeni bir özellik bu kriterleri bozuyorsa eklenmez.
 
 1. **Başarı oranı:** Mevcut simülasyonda %68'den ≥ %95'e çıkmak.

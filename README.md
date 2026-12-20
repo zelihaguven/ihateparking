@@ -114,15 +114,49 @@ Documents: [docs/prd.md](docs/prd.md) (requirements and acceptance, Turkish),
 [docs/metadrive.md](docs/metadrive.md) (3-D simulator),
 [docs/real-system-architecture.md](docs/real-system-architecture.md) (target vehicle architecture).
 
-## Next
+## Roadmap
 
-From the roadmap in [docs/prd.md](docs/prd.md) §6 and the plan in
-`.claude/PRPs/plans/remaining-roadmap.plan.md`:
+What was done, why, and what came of it: [docs/roadmap.md](docs/roadmap.md) (Turkish).
+Requirements and acceptance criteria: [docs/prd.md](docs/prd.md).
 
-1. The remaining parallel-scenario misses (4 of 59), without giving up precision.
-2. A ROS2 layer at the `Plant` boundary, proven to give the same results as without ROS2.
-3. Camera perception of painted bay lines: LiDAR cannot see lines, which limits position error
-   (about 20 cm) and the along-kerb position in parallel bays.
+```mermaid
+flowchart TD
+    V1["v1 lab · Oct 13–17<br/>park in a given bay, web lab, MPC"]
+    PRD["PRD · Oct 20<br/>unseen lots, own sensor only"]
+    S1["Step 1 · success rate · Oct 20–22<br/>74% → 99/100"]
+    S2["Step 2 · pose estimation · Oct 25–Nov 1<br/>odometry + scan matching, 100/100"]
+    S3["Step 3 · MetaDrive 3-D · Nov 1–2<br/>gyro, clearances, 29/29"]
+    R1["Release check · PR 1 · Nov 2<br/>acceptance 97/100, 0 wrong"]
+    P["Parallel + wall-end bays · Oct 25–Nov 4<br/>6/59 → 55/59"]
+    VIS["Visualisation · Nov 4<br/>3-D window, what the car knows"]
+    R2["Release check · PR 2 · Dec 20<br/>acceptance 97/100, 0 wrong"]
+    B["Next · remaining parallel misses"]
+    C["Next · ROS2 layer"]
+    D["Next · camera line perception"]
+
+    V1 --> PRD --> S1 --> S2 --> S3 --> R1
+    S2 --> P --> R2
+    R1 --> R2
+    S3 --> VIS --> R2
+    R2 --> B
+    R2 --> C
+    R2 --> D
+
+    classDef done fill:#d8f0dc,stroke:#2e7d32,color:#1b3d1f
+    classDef next fill:#fff4d6,stroke:#b7791f,color:#4a3300
+    class V1,PRD,S1,S2,S3,R1,P,VIS,R2 done
+    class B,C,D next
+```
+
+Every acceptance run uses lots never seen before and is run once. All of them since Oct 22 parked
+94–100 of 100. Two of them had a wrong park (7474, 7760), as did a truth-pose rerun of 7100–7199 (7154); each was fixed and checked again on
+fresh lots, and every release since has 0 wrong parks.
+
+| Next | Why |
+|---|---|
+| Remaining parallel misses (4 of 59) | Still `NO_SPACE_FOUND`; fix only without losing precision |
+| ROS2 layer at the `Plant` boundary | Real vehicle software speaks ROS2; must give the same results as without it |
+| Camera perception of bay lines | LiDAR cannot see lines: position error floor ~20 cm, along-kerb position in parallel bays, sparse lots |
 
 ## Earlier stages (v1 lab and research website)
 
