@@ -130,22 +130,32 @@ flowchart TD
     P["Parallel + wall-end bays · Oct 25–Nov 4<br/>6/59 → 55/59"]
     VIS["Visualisation · Nov 4<br/>3-D window, what the car knows"]
     R2["Release check · PR 2 · Dec 20<br/>acceptance 97/100, 0 wrong"]
-    B["Next · remaining parallel misses"]
-    C["Next · ROS2 layer"]
-    D["Next · camera line perception"]
+    B["Next · parallel misses, row-end bays,<br/>planning time"]
+    C["ROS2 layer"]
+    D["Camera line perception"]
+    E["Moving obstacles"]
+    F["Harder conditions<br/>calibration, delays, night, rain"]
+    G["Real sensor recordings"]
+    H["Small-scale real vehicle"]
 
     V1 --> PRD --> S1 --> S2 --> S3 --> R1
     S2 --> P --> R2
     R1 --> R2
     S3 --> VIS --> R2
     R2 --> B
-    R2 --> C
+    B --> C
+    B --> E
     R2 --> D
+    D --> F
+    C --> G
+    D --> G
+    G --> H
+    E --> H
 
     classDef done fill:#d8f0dc,stroke:#2e7d32,color:#1b3d1f
     classDef next fill:#fff4d6,stroke:#b7791f,color:#4a3300
     class V1,PRD,S1,S2,S3,R1,P,VIS,R2 done
-    class B,C,D next
+    class B,C,D,E,F,G,H next
 ```
 
 Every acceptance run uses lots never seen before and is run once. All of them since Oct 22 parked
@@ -154,9 +164,15 @@ fresh lots, and every release since has 0 wrong parks.
 
 | Next | Why |
 |---|---|
-| Remaining parallel misses (4 of 59) | Still `NO_SPACE_FOUND`; fix only without losing precision |
+| Parallel misses, row-end bays, planning time | 4 of 59 parallel lots still `NO_SPACE_FOUND`; row-end bays are not taken by design; replanning at 5–10 Hz is not measured |
 | ROS2 layer at the `Plant` boundary | Real vehicle software speaks ROS2; must give the same results as without it |
 | Camera perception of bay lines | LiDAR cannot see lines: position error floor ~20 cm, along-kerb position in parallel bays, sparse lots |
+| Moving obstacles | Pedestrians, cars and trolleys; so far only static obstacles were tested |
+| Harder conditions | Calibration error, more LiDAR dropouts, actuator delay; night and rain once there is a camera |
+| Real sensor recordings, then a small-scale real vehicle | Perception that works in simulation can break on real data |
+
+Each step is a proposal, agreed at its start, and closes with a one-off acceptance run on unseen
+lots. Details: [docs/roadmap.md](docs/roadmap.md#bundan-sonra).
 
 ## Earlier stages (v1 lab and research website)
 
