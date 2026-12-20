@@ -169,6 +169,7 @@ NEAR_BACK_M = 0.6
 NEAR_BACK_COVERAGE = 0.25
 WALL_CONTINUATION = 0.3
 MAX_CENTERING_SHIFT_M = 0.8
+CENTERING_REACH_M = 2.5  # a neighbour further off than the flank search, still beside the bay
 PARALLEL_GAP_SEARCH_M = 6.0
 PARALLEL_END_GAP_M = 0.6
 KERB_GAP_M = 0.4  # leaves the planner its 0.15 m margin even along a slightly skewed kerb
@@ -177,6 +178,16 @@ PULL_SEARCH_M = 2.5
 MAX_PULL_IN_M = 1.5
 MAX_PULL_BACK_M = 0.5
 SQUARE_BACK_SPREAD_M = 0.4
+WALL_END_SNAP_M = 6.0
+AISLE_STRIP_M = 2.5
+AISLE_FREE_FRACTION = 0.8
+AISLE_ON_M = 2.0  # the aisle runs on past the closing car's far end
+END_CAR_STRIP_M = 4.0  # along each end car, from the bay's end
+KERB_FIT_SPAN_M = 3.0  # either side of the bay centre, along the row
+KERB_FIT_MIN_HITS = 0.6  # fraction of rays behind the bay that must reach the kerb
+KERB_FIT_OUTLIER_M = 0.3
+KERB_FIT_MAX_RMS_M = 0.12
+KERB_FIT_MAX_TILT = math.radians(15.0)
 KERB_MIN_LENGTH_M = 7.0  # a parked car's side is never this long (cars are 4.2-4.9 m)
 RUN_PROBE_SPACING_M = 1.0
 RUN_SCORE_PENALTY = 10.0
@@ -364,13 +375,81 @@ def _place_along_kerb(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndar
     # square to it, which also lines up with the bay, ends within a car length.
     if not _long_kerb(grid, states, center, u, sides[0], vehicle):
         return None
-    offset = row_lattice.kerb_slot_offset(grid, states, center, u, aisle, (-vehicle.width / 2 + 0.2, vehicle.width / 2 + 0.6), vehicle.length)
+    band = (-vehicle.width / 2 + 0.2, vehicle.width / 2 + 0.6)
+    offset = row_lattice.kerb_slot_offset(grid, states, center, u, aisle, band, vehicle.length)
     if offset is None:
+        # The wall end of a parallel row: the evidence that this row is
+        # parallel is the car parked along the kerb that closes the gap.
+        found = row_lattice.wall_end_offset(*row_lattice.kerb_profile(grid, states, center, u, aisle, band), vehicle.length)
+        if found is None:
+            return None
+        offset, car = found
+        # A car parked along the kerb has the aisle beside it; the last car
+        # of a row parked square to a wall has the next car of that row.
+        if not _aisle_beside(grid, states, center, u, aisle, car, band[1], offset):
+            return None
+    if offset is None or abs(offset) > WALL_END_SNAP_M:
         return None
     placed = center + offset * u
     if not _footprint_clear(grid, states, placed, yaw, vehicle.length / 2 + SIDE_CLEARANCE_M, vehicle.width / 2 + 0.1, max_unknown):
         return None
     return SlotCandidate((float(placed[0]), float(placed[1])), yaw, snug.row, snug.score)
+
+
+def _aisle_beside(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, aisle: np.ndarray, car: tuple[float, float], band_end: float, bay: float) -> bool:
+    """The strip on the aisle side of a parked car, AISLE_STRIP_M deep, is seen free.
+
+    It runs along the car and AISLE_ON_M past its far end (away from the
+    bay at offset ``bay``): beside a parallel row the aisle runs on along
+    the kerb, while the last car of a row parked square to a wall has its
+    row's back kerb at its far end.
+    """
+    first, last = (car[0], car[1] + AISLE_ON_M) if bay < car[0] else (car[0] - AISLE_ON_M, car[1])
+    along = np.arange(first, last + 1e-9, 0.15)
+    across = np.arange(band_end, band_end + AISLE_STRIP_M + 1e-9, 0.15)
+    points = center + along[:, None, None] * u + across[None, :, None] * aisle
+    rows, cols = grid.to_cell(points[..., 0], points[..., 1])
+    inside = (rows >= 0) & (rows < grid.shape[0]) & (cols >= 0) & (cols < grid.shape[1])
+    free = np.zeros(rows.shape, dtype=bool)
+    free[inside] = states[rows[inside], cols[inside]] == FREE
+    return bool(free.mean() >= AISLE_FREE_FRACTION)
+
+
+def _free_fraction(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, v: np.ndarray, along: tuple[float, float], across: tuple[float, float]) -> float:
+    """Fraction of the box (``along`` u, ``across`` v from ``center``) seen free; unseen and off-map count as not free."""
+    a = np.arange(along[0], along[1] + 1e-9, 0.15)
+    b = np.arange(across[0], across[1] + 1e-9, 0.15)
+    points = center + a[:, None, None] * u + b[None, :, None] * v
+    rows, cols = grid.to_cell(points[..., 0], points[..., 1])
+    inside = (rows >= 0) & (rows < grid.shape[0]) & (cols >= 0) & (cols < grid.shape[1])
+    free = np.zeros(rows.shape, dtype=bool)
+    free[inside] = states[rows[inside], cols[inside]] == FREE
+    return float(free.mean())
+
+
+def _ends_beside_aisle(grid: OccupancyGrid, states: np.ndarray, candidate: SlotCandidate, vehicle: VehicleSpec) -> bool:
+    """A parallel bay between two cars: both end cars have the aisle beside them.
+
+    A car parked along a kerb has the aisle on its aisle side. The last car
+    of a row parked square to a wall can lie along that wall too, and then
+    looks the same from the gap; but beside it stands the next car of its
+    row (11063: the aisle's end wall between two rows' end cars).
+    """
+    yaw = candidate.axis_yaw
+    u = np.array([math.cos(yaw), math.sin(yaw)])
+    v = np.array([-math.sin(yaw), math.cos(yaw)])
+    center = np.array(candidate.center)
+    half_l, half_w = vehicle.length / 2, vehicle.width / 2
+    across = (half_w + SIDE_CLEARANCE_M, half_w + SIDE_CLEARANCE_M + AISLE_STRIP_M)
+    # The aisle is on the side where the strip beside the bay itself is free.
+    aisle = max((v, -v), key=lambda side: _free_fraction(grid, states, center, u, side, (-half_l, half_l), across))
+    ends = []
+    for direction in (u, -u):
+        gap = _free_run(grid, states, center, direction, v, half_l, PARALLEL_GAP_SEARCH_M, half_w)
+        if gap is None:
+            return False
+        ends.append((half_l + gap, half_l + gap + END_CAR_STRIP_M) if direction is u else (-half_l - gap - END_CAR_STRIP_M, -half_l - gap))
+    return all(_free_fraction(grid, states, center, u, aisle, end, across) >= AISLE_FREE_FRACTION for end in ends)
 
 
 def _long_kerb(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, kerb_side: np.ndarray, vehicle: VehicleSpec) -> bool:
@@ -395,13 +474,30 @@ def _place_in_run(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray,
     v = np.array([-u[1], u[0]])
     best = None
     # The row direction is the one along which the parked cars line up as
-    # whole, regular outlines.
-    for r in row_lattice.row_candidates(u, axes):
+    # whole, regular outlines. The kerb behind a run of free bays shows it
+    # directly, where the map's dominant edge directions can be a few
+    # degrees off (12144: cars skewed in their bays): try it first, and
+    # take it whenever it shows enough whole cars.
+    kerb = _kerb_row_direction(grid, states, center, u, half_l + SIDE_CLEARANCE_M)
+    if kerb is not None:
+        # A perpendicular bay is square to its kerb: take the bay axis from it too.
+        u = np.array([kerb[1], -kerb[0]])
+        u = u if u @ np.array([math.cos(yaw), math.sin(yaw)]) > 0 else -u
+        v = np.array([-u[1], u[0]])
+        kerb = kerb if kerb @ v > 0 else -kerb
+        yaw = math.atan2(u[1], u[0])
+    rows = row_lattice.row_candidates(u, axes)
+    if kerb is not None:
+        rows = [kerb] + rows
+    for index, r in enumerate(rows):
         cars = row_lattice.car_centres(grid, states, edge_dir, center, u, r, (-half_l - 0.8, half_l - 0.3), (-half_l - 4.0, -half_l - 3.2))
         if cars is None:
             continue
         across = abs(float(r @ v))
         count = len(row_lattice.whole_cars(cars, across))
+        if kerb is not None and index == 0 and count >= row_lattice.MIN_LATTICE_CARS:
+            best = (count, r, cars, across)
+            break
         if best is None or count > best[0]:
             best = (count, r, cars, across)
     if best is None:
@@ -420,6 +516,41 @@ def _place_in_run(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray,
         return None
     placed = _pull_in(grid, states, placed, u, vehicle, max_unknown)
     return SlotCandidate((float(placed[0]), float(placed[1])), yaw, candidate.row, candidate.score)
+
+
+def _kerb_row_direction(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, start: float) -> np.ndarray | None:
+    """Row direction from the kerb behind a bay (a unit vector, roughly square to ``u``), or None.
+
+    Rays along the bay axis, spread along the row, find the first occupied
+    cell behind the bay; the kerb is the straight line through them, once
+    the rays stopped short by parked cars' ends are left out.
+    """
+    v = np.array([-u[1], u[0]])
+    res = grid.config.resolution
+    steps = np.arange(0.0, PULL_SEARCH_M, res / 2.0)
+    offsets = np.arange(-KERB_FIT_SPAN_M, KERB_FIT_SPAN_M + 1e-9, 0.15)
+    points = center + offsets[:, None, None] * v + (start + steps)[None, :, None] * u
+    rows, cols = grid.to_cell(points[..., 0], points[..., 1])
+    inside = (rows >= 0) & (rows < grid.shape[0]) & (cols >= 0) & (cols < grid.shape[1])
+    occupied = np.zeros(rows.shape, dtype=bool)
+    occupied[inside] = states[rows[inside], cols[inside]] == OCCUPIED
+    hit = occupied.any(axis=1)
+    if hit.mean() < KERB_FIT_MIN_HITS:
+        return None
+    x, depth = offsets[hit], steps[np.argmax(occupied[hit], axis=1)]
+    keep = np.ones(x.shape, dtype=bool)
+    for _ in range(3):
+        if keep.sum() < KERB_FIT_MIN_HITS * len(offsets):
+            return None
+        slope, intercept = np.polyfit(x[keep], depth[keep], 1)
+        keep = np.abs(depth - (intercept + slope * x)) <= KERB_FIT_OUTLIER_M
+    residual = depth[keep] - (intercept + slope * x[keep])
+    if keep.sum() < KERB_FIT_MIN_HITS * len(offsets) or float(np.sqrt(np.mean(residual ** 2))) > KERB_FIT_MAX_RMS_M:
+        return None
+    if abs(math.atan(slope)) > KERB_FIT_MAX_TILT:
+        return None
+    direction = v + slope * u
+    return direction / np.linalg.norm(direction)
 
 
 def _back_close_behind(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, start: float, half_w: float) -> bool:
@@ -442,7 +573,10 @@ def _refine(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, vehic
     neighbours give its true axis to within a few degrees.
     """
     if candidate.row != "side_by_side":
-        return _center_end_to_end(grid, states, edge_dir, vehicle, candidate, max_unknown)
+        centred = _center_end_to_end(grid, states, edge_dir, vehicle, candidate, max_unknown)
+        if centred is None or not _ends_beside_aisle(grid, states, centred, vehicle):
+            return None
+        return centred
     yaw = candidate.axis_yaw
     u = np.array([math.cos(yaw), math.sin(yaw)])
     v = np.array([-math.sin(yaw), math.cos(yaw)])
@@ -472,6 +606,13 @@ def _refine(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, vehic
     v = np.array([-math.sin(refined), math.cos(refined)])
     left = _free_run(grid, states, center, v, u, vehicle.width / 2, FLANK_SEARCH_M + SIDE_CLEARANCE_M, half_l - SIDE_CLEARANCE_M)
     right = _free_run(grid, states, center, -v, u, vehicle.width / 2, FLANK_SEARCH_M + SIDE_CLEARANCE_M, half_l - SIDE_CLEARANCE_M)
+    # A neighbour parked off to the far side of its own bay is beyond the
+    # flank search; left uncentred, the car stays snug against the other
+    # neighbour, half over the line (13036). Look further for it.
+    if left is None and right is not None:
+        left = _free_run(grid, states, center, v, u, vehicle.width / 2, CENTERING_REACH_M, half_l - SIDE_CLEARANCE_M)
+    elif right is None and left is not None:
+        right = _free_run(grid, states, center, -v, u, vehicle.width / 2, CENTERING_REACH_M, half_l - SIDE_CLEARANCE_M)
     if left is not None and right is not None:
         center = center + v * float(np.clip((left - right) / 2.0, -MAX_CENTERING_SHIFT_M, MAX_CENTERING_SHIFT_M))
     if not _footprint_clear(grid, states, center, refined, half_l + SIDE_CLEARANCE_M, half_w, max_unknown):

@@ -97,7 +97,8 @@ PRD targets met on dev, success right at 95%.
 | 0cf2693 | 6/59 | 1 (9021: parked past the end of a row) |
 | 7428a63 | 23/59 | 0 |
 | a9d9a69 | 32/59 | 1 (9016: kerb was the side of a perpendicular car) |
-| ffc2211 | **34/59** | **0** |
+| ffc2211 | 34/59 | 0 |
+| be69ac4 (wall-end bays) | **55/59** | **0** |
 
 ffc2211 (parallel scenario): 0 collisions; axis error median 0.8° / p95 5.0°; centre error
 median 42 cm / p95 109 cm, almost all along the bay (a 4.4 m car in a 6.2–7.0 m bay; bay ends
@@ -262,8 +263,50 @@ off; fixed in 08f6bb0 (a park plan must end within 0.25 m / 5 deg of the bay's g
 
 Acceptance lots used so far: 7000–7899. Next acceptance needs lots ≥ 7900.
 
+## Wall-end parallel bays adopted (be69ac4, scan matching)
+
+The wip rule (wall across the kerb on one side, a car parked along the kerb on the other) plus
+two row-level checks: the aisle beside the closing car runs on 2 m past its far end (8061), and
+both end cars of a gap between two cars have the aisle beside them (11063, also on master).
+
+| Check | Result |
+|---|---|
+| Parallel scenario 9000–9059 | **55/59** (was 34), 0 wrong, 0 collisions, lateral 24 / 34 cm, park time max 51 s, min overlap 86% |
+| Dev 6000–6119 | 119/120, 0 wrong, 0 collisions |
+| Detector, fresh 9100–9299 parallel | 160/160 true |
+| Detector, 11000–12299 mixed | 1340 true, 1 false (12144, also on master, see below) |
+
+Open: 12144, a run of three free perpendicular bays where the parked cars stand about 6 deg off
+the painted lines; the lattice from the cars puts the bay 0.86 m off (overlap 76%). Lot
+11000–12299 and 9100–9299 are now used for detector work.
+
+## Detector fixes (1551495): run bays square to their kerb, whole closing cars, wider centring
+
+Three false detections, all also on master: 12144 (cars skewed in their bays, row read 10 deg
+off), 12014 (two cars seen as one outline closing a run), 13036 (a neighbour beyond the flank
+search). Detector, true / false: fresh 14000–14299 764/0 (master 663/2), 6000–6119 273/0 (243),
+8000–8199 439/0 (388), 11000–11299 714/0, 12000–12299 745/0, 13000–13299 667/0, parallel
+9000–9299 246/0. Lots 13000–14299 are now used for detector work.
+
+## Release check before merging to master (dc49f04 = 1551495 + docs, scan matching, 2026-12-20)
+
+| Check | Result |
+|---|---|
+| Acceptance, fresh lots 7900–7999 (run once, nothing tuned on them) | **97/100, 0 wrong, 0 collisions**, overlap min 82%, position 17 / 32 cm, axis 1.7 / 7.0 deg, park time max 43 s |
+| Built-in dev 6000–6119 | 119/120, 0 wrong, 0 collisions (one NO_SPACE_FOUND) |
+| Parallel 9000–9059 | 55/59, 0 wrong, 0 collisions (same as be69ac4) |
+| MetaDrive, 40 walled lots 101–140 | 30/40 parked, every lot with a gap between cars parked (plus 119, which had none); 0 contacts, 0 wrong parks |
+
+Position error uses the PRD definition (parallel bays: lateral error only). The summary's
+`p95_center_error_m` counts the along-kerb error of parallel bays too and reads 47 cm; the 14
+parallel parks (6 at 08f6bb0) are the eight worst by that measure. Not parked: 7940, 7957, 7960,
+all NO_SPACE_FOUND.
+
+Acceptance lots used so far: 7000–7999. Next acceptance needs lots ≥ 8000 outside the detector
+ranges (8000–8199 is used), e.g. 16000+.
+
 ## Next steps
 
-1. Parallel-only scenario (34/59) and wall-end bays (branch wip/wall-end-parallel).
+1. PR of feat/parallel-wall-end to master (release check above passed).
 2. ROS2 layer over stack_contracts.
 3. Camera line perception (sparse lots, position-error floor).
