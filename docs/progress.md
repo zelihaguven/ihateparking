@@ -288,12 +288,25 @@ search). Detector, true / false: fresh 14000–14299 764/0 (master 663/2), 6000�
 8000–8199 439/0 (388), 11000–11299 714/0, 12000–12299 745/0, 13000–13299 667/0, parallel
 9000–9299 246/0. Lots 13000–14299 are now used for detector work.
 
-**Not yet measured at mission level (stopped before the Mac slept, 2026-11-04).** Before a PR to
-master, run at 1551495 or later: dev 6000–6119, parallel 9000–9059, MetaDrive 101–140 and the
-acceptance on fresh lots 7900–7999 (all scan matching).
+## Release check before merging to master (dc49f04 = 1551495 + docs, scan matching, 2026-12-20)
+
+| Check | Result |
+|---|---|
+| Acceptance, fresh lots 7900–7999 (run once, nothing tuned on them) | **97/100, 0 wrong, 0 collisions**, overlap min 82%, position 17 / 32 cm, axis 1.7 / 7.0 deg, park time max 43 s |
+| Built-in dev 6000–6119 | 119/120, 0 wrong, 0 collisions (one NO_SPACE_FOUND) |
+| Parallel 9000–9059 | 55/59, 0 wrong, 0 collisions (same as be69ac4) |
+| MetaDrive, 40 walled lots 101–140 | 30/40 parked, every lot with a gap between cars parked (plus 119, which had none); 0 contacts, 0 wrong parks |
+
+Position error uses the PRD definition (parallel bays: lateral error only). The summary's
+`p95_center_error_m` counts the along-kerb error of parallel bays too and reads 47 cm; the 14
+parallel parks (6 at 08f6bb0) are the eight worst by that measure. Not parked: 7940, 7957, 7960,
+all NO_SPACE_FOUND.
+
+Acceptance lots used so far: 7000–7999. Next acceptance needs lots ≥ 8000 outside the detector
+ranges (8000–8199 is used), e.g. 16000+.
 
 ## Next steps
 
-1. Mission-level checks of 1551495 (above), then a PR of feat/parallel-wall-end to master.
+1. PR of feat/parallel-wall-end to master (release check above passed).
 2. ROS2 layer over stack_contracts.
 3. Camera line perception (sparse lots, position-error floor).
