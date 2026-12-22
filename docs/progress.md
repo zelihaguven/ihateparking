@@ -310,3 +310,25 @@ ranges (8000–8199 is used), e.g. 16000+.
 1. PR of feat/parallel-wall-end to master (release check above passed).
 2. ROS2 layer over stack_contracts.
 3. Camera line perception (sparse lots, position-error floor).
+
+## Against a simple rule
+
+`scripts/compare_baseline.py` swaps only the park decision for "take the first gap between two
+obstacles that the car fits in" (`gap`), or the same with something behind it too (`enclosed`).
+Exploration, including driving up to promising gaps, is unchanged.
+
+The rule has one setting: how much of each side must be closed. Tuned on 24 development lots
+(6000-6023), scan matching, correct parks:
+
+| Share closed | 0.5 | 0.7 | 0.8 | 0.9 |
+|---|---|---|---|---|
+| `gap` | 7 | **16** | 14 | 12 of 23 (run cut short) |
+| `enclosed` | 9 | **16** | 14 | 12 |
+
+`gap` at 0.7 then ran once on 7900-7999: 70 correct, 27 wrong, 3 stopped, 0 collisions
+([raw](benchmarks/simple_gap_7900-7999.json)). The full stack's 97 / 0 / 3 / 0 is the stored
+dc49f04 acceptance run; the code has not changed since, and lots 7900-7903 gave identical results
+when run again. Of the 27 wrong parks, 24 stood more than 45 degrees off the bay they were mostly in,
+across neighbouring free bays.
+
+A limit: this is one simple rule with one tuned setting. A better simple rule may exist.

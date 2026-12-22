@@ -10,7 +10,7 @@ is a bay: a full back close behind, whole car sides rather than any obstacle, no
 running on into the aisle, the aisle beside the end cars, and the row lattice.
 
     python scripts/compare_baseline.py enclosed 6000:6012 --json artifacts/mission/enclosed.json
-    python scripts/compare_baseline.py --report FULL.json GAP.json ENCLOSED.json
+    python scripts/compare_baseline.py --report docs/benchmarks/acceptance_dc49f04_7900-7999.json docs/benchmarks/simple_gap_7900-7999.json
 """
 from __future__ import annotations
 
