@@ -32,6 +32,25 @@ LiDAR scan -> occupancy grid -> pose estimate (odometry + gyro + scan matching)
   interface (scan, odometry, apply a command). It runs in the built-in 2-D simulator and in the
   MetaDrive 3-D simulator.
 
+## Why is this hard?
+
+A car is **nonholonomic**: it cannot slide sideways. It can only roll forwards or backwards and
+turn while it rolls. To move one metre to the side, it has to plan a small dance of curves and
+gear changes. That is why parallel parking is hard, for people and for planners.
+
+That part has well-known solutions, and this project uses them: Reeds-Shepp curves and Hybrid A*.
+Most of the work here went into the question that comes first: **is this gap really a free bay?**
+
+| | Typical parking exercise | ihateparking |
+|---|---|---|
+| The bay | given | found by the car in its own LiDAR map |
+| The car's position | known exactly | estimated from noisy sensors |
+| Unseen space | not an issue | treated as an obstacle while parking |
+| No safe bay | not covered | the car stops and says why |
+| Test | a few scenes | 100 lots it has never seen, run once |
+
+The full story and a comparison with published work: [STORY.md](STORY.md).
+
 ## Results
 
 Acceptance criteria are in [docs/prd.md](docs/prd.md) §5. Every acceptance run uses fresh lots,
