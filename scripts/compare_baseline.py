@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from ihateparking import mission, slot_detector as sd  # noqa: E402
 
-CLOSED = 0.5  # share of a side that must have an obstacle beside it
+CLOSED = 0.7  # share of a side that must have an obstacle beside it; best of 0.5-0.9 on lots 6000-6023
 
 
 def first_fit_slots(grid, vehicle, tentative: bool = False, need_back: bool = False, closed: float = CLOSED):
