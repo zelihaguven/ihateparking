@@ -1,6 +1,7 @@
 # The game
 
-A page with no build step and no server: open it through any static file server.
+You drive from Eminönü over the Galata Bridge to Taksim, and then you have 60 seconds to park.
+No build step and no server: open it through any static file server.
 
 ```bash
 python3 -m http.server --directory game 8000
@@ -12,14 +13,19 @@ python3 -m http.server --directory game 8000
 | `detector.js` | Bay detector and row lattice |
 | `brain.js` | The mission's decisions: explore, inspect, park, recover, stop |
 | `worker.js` | Runs the three above off the main thread. It gets scans, never the list of bays |
-| `game.js` | Driving, drawing, score |
-| `lots.js` | 16 lots written by `scripts/export_game_lots.py` |
+| `streets.js` | The parking streets, made from a seed |
+| `city.js` | The picture: Istanbul, cars, lights |
+| `game.js` | Driving, traffic, the clock, score |
+| `lib/`, `fonts/` | three.js (MIT), Anton and Archivo (OFL) |
 
 The parking is a JavaScript port of the Python stack. `tests/test_game_port.py` gives both the same
 scans and checks that they build the same map, find the same bays and plan routes of the same cost.
 
 What differs from the Python missions:
 
+- The code only parks. It does not drive in traffic.
 - The car knows its exact position. The published 97/100 result does not have that help.
 - It can be handed over touching something, so it may start by easing out with a smaller margin.
-- The 16 lots are development lots picked for short missions, so the game is not a benchmark.
+- The streets are parallel parking only. I tried 12 of them, 60 starts in all: 58 parked correctly,
+  2 stopped, none hit anything or parked in the wrong place. The game uses 9 of the streets where
+  every try parked, so it is not a benchmark.

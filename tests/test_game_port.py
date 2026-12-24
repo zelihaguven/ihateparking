@@ -88,3 +88,9 @@ def test_same_reeds_shepp_curves():
 def test_missions_park_in_free_bays():
     out = node("console.log(JSON.stringify(X.map(l=>{const r=B.mission(l);return [r.outcome,r.parked]})))", [lot_dict(s) for s in (6000, 6013, 6020, 6021)])
     assert out == [["PARKED", True]] * 4
+
+
+def test_streets_of_the_game_can_be_parked_in():
+    out = node("""const T=require('./game/streets.js');
+        console.log(JSON.stringify(T.ROUNDS.slice(0,X).map(r=>{const m=B.mission(T.street(...r));return [m.outcome,m.parked]})))""", 3)
+    assert out == [["PARKED", True]] * 3

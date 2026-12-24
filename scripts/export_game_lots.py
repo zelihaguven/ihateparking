@@ -1,6 +1,6 @@
 """Write the lots the browser game plays on: the same generator as every benchmark.
 
-    python scripts/export_game_lots.py 7900:7930 game/lots.js
+    python scripts/export_game_lots.py 7900:7930 lots.js
 """
 from __future__ import annotations
 
