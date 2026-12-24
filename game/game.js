@@ -79,9 +79,13 @@ function reset() { id++; speed = steer = clock = codeClock = bumps = still = leg
 function title() { reset(); me = rear({ x: PLAZA.x + 11.5, y: PLAZA.y + 4.6, yaw: 0.16 }); here = route.find(me).s; fill(); show('title'); }
 function road() { wake(); if (phase !== 'title') { reset(); const q = route.at(S_AGAIN, -1.65); me = rear(q); here = S_AGAIN; fill(); snap = true; } show('road'); }
 function arrive() { // the moment the street begins: behind you the traffic closes up
-  show('park'); left = SECONDS; clock = 0; phone(MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); horn(); arrivedAt = performance.now(); computer();
+  show('park'); left = SECONDS; clock = 0; const gap = shortGap(); phone(gap ? `One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); horn(); arrivedAt = performance.now(); computer();
 }
 let arrivedAt = 0;
+function shortGap() { // metres between the two cars beside the only free space, or 0 if there are more spaces
+  const free = lot.bays.filter(b => !b.occupied), b = free[0]; if (free.length !== 1) return 0;
+  const row = lot.obstacles.filter(o => o.kind === 'car' && abs(o.y - b.y) < 1), ahead = min(...row.filter(o => o.x > b.x).map(o => o.x - o.l / 2)), behind = max(...row.filter(o => o.x < b.x).map(o => o.x + o.l / 2)); return ahead - behind;
+}
 function computer() { post({ type: 'new', id, pose: me, obstacles: lot.obstacles }); steps = 0; scan(); }
 function straight() { // skip the driving, show the parking
   wake(); reset(); quick = true; me = { ...lot.start }; here = S_STREET; snap = true; arrivedAt = performance.now(); traffic.forEach(c => { c.s = -99; }); computer(); auto(); }
@@ -89,7 +93,7 @@ function auto() { // hands off
   if (phase === 'park') you = { parked: false, time: clock, bumps, pose: { ...me } }; show('auto'); speed = 0; held.clear(); turbo = 4; $('speed').textContent = '4x speed'; caption('Move over.', 'My code has never seen this street.'); known.visible = true; decide({ takeover: true }); }
 const caption = (a, b) => { $('capbig').textContent = a; $('capsmall').textContent = b; };
 function finish() {
-  const j = judge(lot, me), run = { parked: j.parked || (phase === 'park' && kind(j)), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps, angle: j.angle, pose: { ...me } };
+  const j = judge(lot, me), run = { parked: kind(j), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps, angle: j.angle, pose: { ...me } };
   if (phase === 'park') { you = run; parkedYou = true; chime(); shout('You parked it!', 1600); show('pause'); setTimeout(() => { if (phase !== 'pause') return; me = { ...lot.start }; snap = true; id++; mapBytes.fill(0); mapTexture.needsUpdate = true; computer(); auto(); caption('My turn.', 'Same street. My code has never seen it.'); }, 1900); return; }
   code = run; plan = null; if (run.parked) chime(); caption(run.parked ? 'Parked.' : 'No safe space.', run.parked ? 'Nothing touched.' : 'So it stopped. Better than scratching someone.'); show('auto'); ended = true; setTimeout(() => { ended = false; if (phase === 'auto') end(); }, 2200);
 }
@@ -117,7 +121,7 @@ function hear(m) {
 /* ---------- one step of 0.05 s ---------- */
 const OUCH = { car: ["They'll leave a note", 'That was parked', 'Nobody saw that'], taxi: ['That was a taxi', 'Abi, no', 'He has a union'], kerb: ['That is a kerb'], pillar: ['Hello, bollard'], traffic: ['That one was moving', "He's getting out", 'Istanbul says hi'], rail: ['The road is that way', 'Not a boat'] };
 function bump(kind, hard = 1) { if (clock + trip - lastHit < 1.1) return; lastHit = clock + trip; bumps++; thud(); if (!calm) { shake = min(1, 0.45 + hard * 0.1); hold = 0.05; } shout(OUCH[kind][bumps % OUCH[kind].length]); const p = Stack.footprintCentre(me); sparks.forEach(s => { s.visible = true; s.life = 0.5; s.position.set(p[0] + cos(me.yaw) * sign(speed || 1) * 2, 0.8, -p[1] - sin(me.yaw) * -sign(speed || 1) * -2); s.v.set(Math.random() * 8 - 4, 2 + Math.random() * 4, Math.random() * 8 - 4); }); }
-const kind = j => !j.bay?.occupied && j.overlap > 0.65 && j.angle < 22; // a person may park a little worse than my code may
+const kind = j => !j.bay?.occupied && j.overlap > 0.65 && j.angle < 22; // the same rule for the player and for my code
 function stepHuman() {
   const parking = phase === 'park', top = parking ? 3.6 : 12, go = clamp(held.has('up') - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), fast = top * (go > 0 ? go : 1);
   if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), 11 * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : speed < 6 ? 5 : 3) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
@@ -140,7 +144,7 @@ function stepHuman() {
     if (block) { block.halt = 1.6; block.v = 0; if (!overlap(me, rear(block.p))) { bump('traffic', abs(speed) / 4); if (block.taxi) horn(); speed *= -0.25; q = me; } }
     me = q; here = route.find(me, here).s; const pose = Stack.footprintCentre(me);
     if (!told && here > S_STREET - 125) { told = 1; const m = MESSAGES[round_ % MESSAGES.length][0]; phone(m.call ? m() : m); }
-    if (me.x >= 1 && here > S_JUNCTION) { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
+    if (me.x >= 8 && here > S_JUNCTION) { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
   }
 }
 function stepCode() {
