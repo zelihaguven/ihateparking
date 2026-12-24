@@ -47,6 +47,9 @@ LOCALIZATION_MODES = ("truth", "odometry", "scan_matching")
 WATCHED_EVENTS = 4  # events a watcher is shown
 
 
+FRONTIER_COMMITMENT = 2.0
+FRONTIER_SAME_M = 4.0  # a frontier's middle moves this much as it is seen from closer
+
 @dataclass(frozen=True)
 class MissionConfig:
     dt: float = 0.05
@@ -227,12 +230,15 @@ def _visible_unknown(grid: OccupancyGrid, states: np.ndarray, origin: tuple[floa
     return int(np.unique(rows[seen] * grid.shape[1] + cols[seen]).size)
 
 
-def _frontier_goal(grid: OccupancyGrid, world: MapWorld, pose: Pose, config: MissionConfig, avoid: list[tuple[float, float]]) -> Optional[tuple[Pose, tuple[float, float]]]:
+def _frontier_goal(grid: OccupancyGrid, world: MapWorld, pose: Pose, config: MissionConfig, avoid: list[tuple[float, float]], heading_for: Optional[tuple[float, float]] = None) -> Optional[tuple[Pose, tuple[float, float]]]:
     """Next best view: the frontier viewpoint revealing most unknown space per metre.
 
     For the largest frontier clusters, take the nearest roomy cell as the
     viewpoint, count the unknown cells a scan from there would reveal, and
-    divide by the driving distance.
+    divide by the driving distance. The frontier the car is already
+    ``heading_for`` counts FRONTIER_COMMITMENT times as much: the scores change
+    with every scan, and a car that follows each change turns back half-way,
+    again and again, and never gets round the end of a row (9030, 9031).
     """
     states = world.states
     frontier = (states == FREE) & ndimage.binary_dilation(states == UNKNOWN, iterations=1)
@@ -265,6 +271,8 @@ def _frontier_goal(grid: OccupancyGrid, world: MapWorld, pose: Pose, config: Mis
         if gain < config.frontier_min_gain:
             continue
         score = gain / (travel + 8.0)
+        if heading_for is not None and math.dist(centroid, heading_for) < FRONTIER_SAME_M:
+            score *= FRONTIER_COMMITMENT
         if best is None or score > best[0]:
             best = (score, target, centroid)
     if best is None:
@@ -466,6 +474,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
     # cannot see into from anywhere reachable (e.g. behind a row): drop it.
     frontier_visits: dict[tuple[int, int], int] = {}
     exhausted: list[tuple[float, float]] = []
+    heading_for: Optional[tuple[float, float]] = None  # the frontier the last exploring leg set out for
     inspected: list[tuple[float, float]] = []
     bay_found_t: Optional[float] = None  # when the car committed to the bay it is heading for
     staged_bays: list[tuple[float, float]] = []  # parallel bays already approached via a staging pose
@@ -597,7 +606,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
                     leg_start = travelled
                     continue
                 for _ in range(config.frontier_attempts):
-                    found_frontier = _frontier_goal(grid, optimistic, pose, config, unreachable + exhausted)
+                    found_frontier = _frontier_goal(grid, optimistic, pose, config, unreachable + exhausted, heading_for)
                     if found_frontier is None:
                         break
                     goal, centroid = found_frontier
@@ -617,10 +626,13 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
                         plan = attempt
                         unreachable.clear()
                         # Viewpoints aimed at repeatedly without the frontier
-                        # going away cannot reveal it: stop returning there.
+                        # going away cannot reveal it: stop returning there. A
+                        # leg that only sets out for a far one is no visit yet.
+                        heading_for = centroid
                         key = (round(centroid[0] / 2.5), round(centroid[1] / 2.5))
-                        frontier_visits[key] = frontier_visits.get(key, 0) + 1
-                        if frontier_visits[key] >= config.frontier_max_visits:
+                        if distance(pose, goal) <= config.waypoint_reach_m:
+                            frontier_visits[key] = frontier_visits.get(key, 0) + 1
+                        if frontier_visits.get(key, 0) >= config.frontier_max_visits:
                             exhausted.append(centroid)
                         break
                     unreachable.append(centroid)

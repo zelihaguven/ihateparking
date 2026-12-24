@@ -305,6 +305,54 @@ all NO_SPACE_FOUND.
 Acceptance lots used so far: 7000–7999. Next acceptance needs lots ≥ 8000 outside the detector
 ranges (8000–8199 is used), e.g. 16000+.
 
+## Roadmap B1-B3 (feat/short-term-b, scan matching, 2026-12-24)
+
+Run in a 4-core cloud container, 4 missions at a time. Small numeric differences change which lots
+are lost: the master code loses 9021 and 9030 there and parked in them on the Mac.
+
+| Check | Before (dc49f04, Mac) | Now |
+|---|---|---|
+| Parallel 9000–9059 (59 with a free bay) | 55 | **58**, 0 wrong, 0 collisions, min overlap 86% |
+| Dev 6000–6119 | 119/120 | 119/120, 0 wrong, 0 collisions, min overlap 87% |
+| MetaDrive, 40 walled lots 101–140 | 30 | **39**, 0 wrong, 0 contacts |
+| Detector, new rules, about 2,200 lots | | 0 false from the new rules |
+| Detector, MetaDrive 101–292, car driven down the aisle | | 449 true, 0 false |
+
+Lots never used before in the detector check: 14300–14399, 15000–15299 mixed and 9300–9399
+parallel. They count as used now. The whole-lot maps (45 random viewpoints) are a harder check
+than one aisle.
+
+B1, one line per lost lot:
+
+- 9005: run again, it parks (4 recoveries on the way).
+- 9027: the car closing the row was cut off by the map's edge, 50 m from the start; and three free
+  bays between only two cars had no lattice. Map window now follows what was seen; two cars that
+  fit only one number of bays place them. Parks in one run and not in another: the coarse search
+  finds no way out of a dead end (open).
+- 9031: never reached the bay's aisle. Each scan swapped two far frontiers of nearly equal score
+  and the car went to and fro; aiming at one three times also dropped it before arrival. The car
+  now keeps to the frontier it set out for. Escape plans are re-checked with the clearance they
+  were made with (they were dropped after every scan).
+- 9046: map edge again, and two bays between two cars.
+- 9021, 9030 (lost on this machine only): 9030 as 9031. 9021 parked in the last run; two cars bumper to
+  bumper read as one 9.6 m outline there, kept as "a wall" on purpose.
+
+B2: a bay beside the last car of a row is accepted when the row's kerb is *seen* to stop, the
+kerb is seen all the way from the car to that end, and a whole bay fits in between. Perpendicular
+rows only. Rejected on the way: a side wall as the end of a row (room to turn in MetaDrive), an
+unseen end, angled rows (kerb runs on), a lattice carried two bays on (12167).
+
+B3: every mission records its decisions (``decision_times_s``). Bay detection is about 4x faster
+and whole missions about 2x, with identical output on 29 maps and 2 short missions. Per
+decision (bay search and planning): median 3.0 s, 95% under 26 s, worst 59 s with four missions at
+once. Nearly all of the slow ones are park searches that use up their 12,000 expansions.
+**Not done:** the target is still to be agreed, and the browser game's detector copy does not have
+the new rules.
+
+Open: 11508 (a run of four bays placed half a bay off) and 6040 on the whole-lot map (right bay,
+axis 15.1 deg against a limit of 15): false detections by the old rules, also on master. 6001: lost
+with "no reachable frontier" in the last run, parked in the one before.
+
 ## Next steps
 
 1. PR of feat/parallel-wall-end to master (release check above passed).

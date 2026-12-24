@@ -5,8 +5,8 @@ import numpy as np
 
 from ihateparking.geometry import Pose, polygons_intersect
 from ihateparking.lidar import LidarConfig, scan, sensor_origin
-from ihateparking.mission import evaluate_parking, run_mission, scenario_lot
-from ihateparking.occupancy_map import FREE, OCCUPIED, OccupancyGrid
+from ihateparking.mission import FRONTIER_SAME_M, MissionConfig, _frontier_goal, evaluate_parking, run_mission, scenario_lot
+from ihateparking.occupancy_map import FREE, OCCUPIED, MapWorld, OccupancyGrid
 from ihateparking.procedural_lot import generate_lot
 from ihateparking.row_lattice import fit_lattice, snap_to_row, two_car_offset
 from ihateparking.slot_detector import detect_slots
@@ -261,6 +261,23 @@ class ProceduralLotTests(unittest.TestCase):
 
 
 class MissionTests(unittest.TestCase):
+    def test_keeps_going_to_the_frontier_it_set_out_for(self) -> None:
+        # Regression (9030, 9031, parallel scenario): two far frontiers scored
+        # nearly the same, each scan swapped them, and the car went to and fro
+        # until it gave up. A corridor open at both ends, the car in the middle.
+        walls = [RectangleObstacle("wall", (0.0, y), 80.0, 0.3, 0.0) for y in (-6.0, 6.0)]
+        grid = OccupancyGrid((0.0, 0.0))
+        pose = Pose(0.0, 0.0, 0.0)
+        for _ in range(3):
+            grid.integrate(scan(pose, walls, VehicleSpec(), EXACT))
+        world = MapWorld(grid, VehicleSpec(), pose, collision_margin=0.3, unknown_is_obstacle=False)
+        _, first = _frontier_goal(grid, world, pose, MissionConfig(), [])
+        _, other = _frontier_goal(grid, world, pose, MissionConfig(), [first])
+        self.assertGreater(math.dist(first, other), FRONTIER_SAME_M)
+        for chosen in (first, other):
+            _, kept = _frontier_goal(grid, world, pose, MissionConfig(), [], chosen)
+            self.assertLess(math.dist(kept, chosen), FRONTIER_SAME_M)
+
     def test_parks_in_an_unseen_lot_using_only_lidar(self) -> None:
         lot = generate_lot(8)
         result = run_mission(lot, seed=8)

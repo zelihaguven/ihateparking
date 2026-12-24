@@ -152,16 +152,19 @@ Oklar "önce bu gerekli" demek. Okla bağlı olmayan işler (örneğin C ile D) 
 - **Neden:** Paralel kümede boş yuvası olan 59 otoparktan 4'ünde araç "boş yer bulunamadı" diyerek duruyor.
 - **İlk adım:** Her kaybı sınıflandırmak: yuva hiç tespit edilmedi mi, tespit edildi ama rota bulunamadı mı, yoksa araç o bölgeyi hiç görmedi mi?
 - **Tamam sayılır:** Düzeltmeler yeni otoparklarda 0 yanlış tespitle doğrulandı, paralel kümede ≥ 57/59.
+- **Durum (24 Ara): tamam.** 58/59, 0 yanlış park. Ayrıntı [progress.md](progress.md).
 
 **B2 · Sıra ucundaki yuvalar**
 - **Neden:** Araç yalnızca iki tarafında da kanıt olan yuvalara park ediyor. Sıranın ucundaki boş yuvaları bilinçli olarak almıyor. MetaDrive'da park edilemeyen 10 otoparkın hepsi bu yüzden.
 - **İlk adım:** Duvar ucundaki paralel yuvalarda işe yarayan yöntemi denemek: yuvayı tek başına değil, sıranın tamamından gelen kanıtla kabul etmek.
 - **Tamam sayılır:** MetaDrive'da sıra ucunda boş yuvası olan otoparkların çoğunda park, dedektörde 0 yanlış tespit. Kesinlik korunamıyorsa bu iş D'ye (çizgiler) kalır.
+- **Durum (24 Ara): tamam.** MetaDrive 30/40 → 39/40, yeni kurallardan 0 yanlış tespit. Yalnızca dik sıralarda.
 
 **B3 · Planlama süresi**
 - **Neden:** Gerçek araç planı saniyede 5–10 kez yenilemeli. Bazı durumlarda planlama saniyeler sürüyor ve bu hiç ölçülmedi (PRD §7).
 - **İlk adım:** Her görevde planlama süresini kaydetmek, en yavaş durumları bulmak.
 - **Tamam sayılır:** Planlama süresinin %95'i bir hedefin altında (hedef ölçümden sonra birlikte belirlenecek).
+- **Durum (24 Ara): ölçüldü, hedef bekliyor.** Karar süresi medyan 3 s, %95'i 26 s altında. Görevler yaklaşık 2 kat hızlandı. Yavaş kararların çoğu, sonuç vermeyen park rotası aramaları.
 
 ### Orta vade
 

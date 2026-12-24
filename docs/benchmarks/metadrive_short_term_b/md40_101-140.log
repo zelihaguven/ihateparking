@@ -9,11 +9,11 @@ seed 105: PARKED          success=True   17.6 s   11.8 m  free spaces 6  gaps be
 seed 109: PARKED          success=True   16.1 s   11.5 m  free spaces 7  gaps between cars 1  {'in_bay': True, 'bay': '1P12_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 2.6, 'center_error_m': 1.513, 'along_error_m': 1.476, 'lateral_error_m': 0.333}
         0.0 s  park     verified bay at (37.7, -9.5); driving in
        16.1 s  end      parked after 16.1 s and 11.5 m
-seed 113: PARKED          success=True   30.4 s   20.9 m  free spaces 6  gaps between cars 2  {'in_bay': True, 'bay': '1P10_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 3.1, 'center_error_m': 1.531, 'along_error_m': 1.525, 'lateral_error_m': 0.145}
-        0.0 s  explore  no verified bay yet; exploring towards (32.8, -7.8)
-        8.0 s  explore  no verified bay yet; exploring towards (26.0, -9.0)
-       15.6 s  park     verified bay at (32.1, -9.5); driving in
-       30.4 s  end      parked after 30.4 s and 20.9 m
+seed 113: PARKED          success=True   29.5 s   19.9 m  free spaces 6  gaps between cars 2  {'in_bay': True, 'bay': '1P8_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 6.9, 'center_error_m': 1.53, 'along_error_m': 1.524, 'lateral_error_m': 0.134}
+       10.6 s  replan   newly seen obstacle blocks the plan; replanning
+       10.6 s  explore  no verified bay yet; exploring towards (26.3, -9.0)
+       18.8 s  park     verified bay at (26.7, -9.6); driving in
+       29.5 s  end      parked after 29.5 s and 19.9 m
 seed 117: PARKED          success=True   16.0 s   11.5 m  free spaces 4  gaps between cars 1  {'in_bay': True, 'bay': '1P12_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 1.9, 'center_error_m': 1.463, 'along_error_m': 1.459, 'lateral_error_m': 0.113}
         0.0 s  park     verified bay at (37.5, -9.5); driving in
        16.0 s  end      parked after 16.0 s and 11.5 m
@@ -28,11 +28,11 @@ seed 129: PARKED          success=True   21.1 s   14.7 m  free spaces 8  gaps be
         0.0 s  inspect  promising gap at (34.9, 12.3); driving up to look into it
        12.7 s  park     verified bay at (34.8, 12.3); driving in
        21.1 s  end      parked after 21.1 s and 14.7 m
-seed 133: PARKED          success=True   34.6 s   23.5 m  free spaces 9  gaps between cars 0  {'in_bay': True, 'bay': '1P6_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 2.6, 'center_error_m': 1.537, 'along_error_m': 1.525, 'lateral_error_m': 0.187}
-       19.0 s  explore  no verified bay yet; exploring towards (21.8, 12.4)
-       24.8 s  replan   newly seen obstacle blocks the plan; replanning
-       24.8 s  park     verified bay at (24.2, 12.2); driving in
-       34.6 s  end      parked after 34.6 s and 23.5 m
+seed 133: PARKED          success=True   42.5 s   29.3 m  free spaces 9  gaps between cars 0  {'in_bay': True, 'bay': '1P6_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 3.1, 'center_error_m': 1.588, 'along_error_m': 1.567, 'lateral_error_m': 0.254}
+       29.4 s  explore  frontier near (22.8, 11.2) unreachable; trying another
+       29.4 s  recover  boxed in; manoeuvring to open space at (22.8, 11.2)
+       37.4 s  park     verified bay at (24.2, 12.3); driving in
+       42.5 s  end      parked after 42.5 s and 29.3 m
 seed 137: PARKED          success=True   33.6 s   22.4 m  free spaces 7  gaps between cars 1  {'in_bay': True, 'bay': '1P3_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 7.1, 'center_error_m': 1.485, 'along_error_m': 1.482, 'lateral_error_m': 0.107}
         8.4 s  explore  no verified bay yet; exploring towards (23.9, 11.7)
        16.2 s  inspect  promising gap at (32.0, 12.2); driving up to look into it
@@ -71,11 +71,11 @@ seed 130: PARKED          success=True   17.9 s   12.0 m  free spaces 8  gaps be
         0.0 s  inspect  promising gap at (37.5, 12.2); driving up to look into it
         9.4 s  park     verified bay at (37.3, 12.2); driving in
        17.9 s  end      parked after 17.9 s and 12.0 m
-seed 134: PARKED          success=True   31.6 s   20.9 m  free spaces 5  gaps between cars 1  {'in_bay': True, 'bay': '1P8_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 0.4, 'center_error_m': 1.556, 'along_error_m': 1.556, 'lateral_error_m': 0.031}
-        0.0 s  explore  no verified bay yet; exploring towards (27.0, -7.6)
-        8.0 s  explore  no verified bay yet; exploring towards (31.4, -10.1)
-       15.8 s  park     verified bay at (26.7, -9.6); driving in
-       31.6 s  end      parked after 31.6 s and 20.9 m
+seed 134: PARKED          success=True   38.3 s   27.3 m  free spaces 5  gaps between cars 1  {'in_bay': True, 'bay': '1P8_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 0.6, 'center_error_m': 1.544, 'along_error_m': 1.543, 'lateral_error_m': 0.026}
+        8.0 s  explore  no verified bay yet; exploring towards (26.8, -7.8)
+       15.8 s  explore  no verified bay yet; exploring towards (21.0, -8.4)
+       23.4 s  park     verified bay at (26.7, -9.6); driving in
+       38.3 s  end      parked after 38.3 s and 27.3 m
 seed 138: PARKED          success=True   28.2 s   20.9 m  free spaces 5  gaps between cars 2  {'in_bay': True, 'bay': '1P10_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 0.1, 'center_error_m': 1.518, 'along_error_m': 1.518, 'lateral_error_m': 0.0}
         0.0 s  explore  no verified bay yet; exploring towards (32.5, 10.7)
         8.0 s  reject   bay candidate at (32.3, 12.3) has no route yet
@@ -101,11 +101,11 @@ seed 119: PARKED          success=True   17.5 s   11.8 m  free spaces 7  gaps be
         0.0 s  inspect  promising gap at (37.6, 12.2); driving up to look into it
         9.0 s  park     verified bay at (37.6, 12.2); driving in
        17.5 s  end      parked after 17.5 s and 11.8 m
-seed 123: PARKED          success=True   48.7 s   35.3 m  free spaces 3  gaps between cars 2  {'in_bay': True, 'bay': '1P9_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 1.7, 'center_error_m': 1.508, 'along_error_m': 1.505, 'lateral_error_m': 0.095}
-       16.0 s  explore  no verified bay yet; exploring towards (27.8, 11.4)
-       22.2 s  replan   newly seen obstacle blocks the plan; replanning
-       22.2 s  park     verified bay at (29.6, -9.5); driving in
-       48.7 s  end      parked after 48.7 s and 35.3 m
+seed 123: PARKED          success=True   38.4 s   27.7 m  free spaces 3  gaps between cars 2  {'in_bay': True, 'bay': '1P5_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 1.1, 'center_error_m': 1.545, 'along_error_m': 1.545, 'lateral_error_m': 0.034}
+        8.0 s  explore  no verified bay yet; exploring towards (30.2, -8.2)
+       13.6 s  replan   newly seen obstacle blocks the plan; replanning
+       13.6 s  park     verified bay at (26.7, 12.3); driving in
+       38.4 s  end      parked after 38.4 s and 27.7 m
 seed 127: PARKED          success=True   16.1 s   11.5 m  free spaces 6  gaps between cars 0  {'in_bay': True, 'bay': '1P12_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 2.1, 'center_error_m': 1.506, 'along_error_m': 1.491, 'lateral_error_m': 0.214}
         0.0 s  park     verified bay at (37.6, -9.5); driving in
        16.1 s  end      parked after 16.1 s and 11.5 m
@@ -116,11 +116,11 @@ seed 135: PARKED          success=True   28.6 s   20.2 m  free spaces 7  gaps be
         0.0 s  explore  no verified bay yet; exploring towards (27.0, -8.0)
         8.0 s  park     verified bay at (37.6, -9.5); reversing in
        28.6 s  end      parked after 28.6 s and 20.2 m
-seed 139: NO_SPACE_FOUND  success=False   46.0 s   30.4 m  free spaces 10  gaps between cars 0  {}
-       16.4 s  recover  boxed in; manoeuvring to open space at (29.9, 1.7)
-       25.8 s  recover  boxed in; manoeuvring to open space at (29.0, -1.2)
-       36.0 s  recover  boxed in; manoeuvring to open space at (29.9, 2.0)
-       46.0 s  end      no verified bay; nothing left to explore after repeated recovery; the vehicle stops
+seed 139: NO_SPACE_FOUND  success=False   63.9 s   41.2 m  free spaces 10  gaps between cars 0  {}
+       33.6 s  recover  boxed in; manoeuvring to open space at (29.6, 0.9)
+       43.4 s  recover  boxed in; manoeuvring to open space at (29.2, 3.8)
+       53.2 s  recover  boxed in; manoeuvring to open space at (30.5, 1.5)
+       63.9 s  end      no verified bay; nothing left to explore after repeated recovery; the vehicle stops
 seed 104: PARKED          success=True   16.0 s   11.4 m  free spaces 7  gaps between cars 1  {'in_bay': True, 'bay': '1P12_1_', 'bay_kind': 'perpendicular', 'bay_was_free': True, 'overlap': 1.0, 'axis_error_deg': 2.5, 'center_error_m': 1.508, 'along_error_m': 1.47, 'lateral_error_m': 0.335}
         0.0 s  park     verified bay at (37.7, -9.5); driving in
        16.0 s  end      parked after 16.0 s and 11.4 m

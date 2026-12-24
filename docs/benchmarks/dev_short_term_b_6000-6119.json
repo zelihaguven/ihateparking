@@ -2,30 +2,31 @@
   "summary": {
     "lots": 120,
     "lots_with_a_free_bay": 120,
-    "success": 120,
+    "success": 119,
     "outcomes": {
-      "PARKED": 120
+      "PARKED": 119,
+      "NO_SPACE_FOUND": 1
     },
     "parked_in_wrong_place": 0,
     "collisions": 0,
-    "median_time_s_when_parked": 36.5,
-    "max_time_s_when_parked": 254.1,
-    "median_center_error_m": 0.1705,
+    "median_time_s_when_parked": 35.3,
+    "max_time_s_when_parked": 144.2,
+    "median_center_error_m": 0.17,
     "max_center_error_m": 1.012,
-    "p95_center_error_m": 0.5771499999999995,
-    "median_axis_error_deg": 1.25,
-    "p95_axis_error_deg": 5.1049999999999995,
+    "p95_center_error_m": 0.7429999999999995,
+    "median_axis_error_deg": 1.1,
+    "p95_axis_error_deg": 5.359999999999997,
     "median_localization_error_m": 0.049,
-    "max_localization_error_m": 0.642,
-    "median_lateral_error_m": 0.121,
-    "p95_lateral_error_m": 0.29464999999999997,
-    "median_park_time_s": 18.05,
+    "max_localization_error_m": 0.471,
+    "median_lateral_error_m": 0.122,
+    "p95_lateral_error_m": 0.3105999999999998,
+    "median_park_time_s": 17.3,
     "max_park_time_s": 35.9,
-    "median_decision_time_s": 2.721,
-    "p95_decision_time_s": 22.6054,
-    "max_decision_time_s": 48.926,
-    "min_overlap": 0.9,
-    "max_axis_error_deg": 7.4
+    "median_decision_time_s": 2.969,
+    "p95_decision_time_s": 25.663599999999995,
+    "max_decision_time_s": 46.445,
+    "min_overlap": 0.874,
+    "max_axis_error_deg": 11.7
   },
   "missions": [
     {
@@ -51,54 +52,45 @@
       "localization_error_m": 0.006,
       "park_time_s": 8.8,
       "decision_times_s": [
-        1.265,
-        1.169
+        0.942,
+        1.18
       ],
-      "wall_s": 19.5
+      "wall_s": 18.3
     },
     {
       "seed": 6001,
       "free_bays": 14,
-      "outcome": "PARKED",
-      "success": true,
-      "time_s": 96.8,
-      "distance_m": 69.4,
+      "outcome": "NO_SPACE_FOUND",
+      "success": false,
+      "time_s": 79.2,
+      "distance_m": 60.8,
       "collisions": 0,
-      "evaluation": {
-        "in_bay": true,
-        "bay": "A07",
-        "bay_kind": "angled",
-        "bay_was_free": true,
-        "overlap": 1.0,
-        "axis_error_deg": 4.5,
-        "center_error_m": 0.094,
-        "along_error_m": 0.094,
-        "lateral_error_m": 0.006
-      },
-      "message": "parked after 96.8 s and 69.4 m",
-      "localization_error_m": 0.16,
-      "park_time_s": 23.4,
+      "evaluation": {},
+      "message": "no verified bay and no reachable frontier left; the vehicle stops",
+      "localization_error_m": 0.157,
+      "park_time_s": null,
       "decision_times_s": [
-        1.852,
         1.896,
-        4.884,
-        3.641,
-        27.869,
-        24.657,
-        4.688,
-        4.485,
-        3.515,
-        2.503
+        1.939,
+        5.592,
+        6.26,
+        27.415,
+        4.095,
+        24.761,
+        4.073,
+        26.491,
+        4.934,
+        13.742
       ],
-      "wall_s": 124.0
+      "wall_s": 159.5
     },
     {
       "seed": 6002,
       "free_bays": 27,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 74.0,
-      "distance_m": 56.5,
+      "time_s": 95.4,
+      "distance_m": 69.1,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -106,29 +98,29 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.2,
-        "center_error_m": 0.088,
-        "along_error_m": 0.04,
-        "lateral_error_m": 0.079
+        "axis_error_deg": 0.6,
+        "center_error_m": 0.081,
+        "along_error_m": 0.067,
+        "lateral_error_m": 0.045
       },
-      "message": "parked after 74.0 s and 56.5 m",
-      "localization_error_m": 0.089,
-      "park_time_s": 19.6,
+      "message": "parked after 95.4 s and 69.1 m",
+      "localization_error_m": 0.108,
+      "park_time_s": 13.6,
       "decision_times_s": [
-        1.63,
-        2.655,
-        1.573,
-        2.034,
-        1.991,
-        2.588,
-        2.656,
-        3.405,
-        2.783,
-        3.226,
-        3.024,
-        1.802
+        1.145,
+        2.806,
+        2.702,
+        4.521,
+        4.358,
+        4.503,
+        2.685,
+        3.357,
+        3.339,
+        2.982,
+        3.94,
+        2.2
       ],
-      "wall_s": 62.3
+      "wall_s": 84.0
     },
     {
       "seed": 6003,
@@ -136,30 +128,30 @@
       "outcome": "PARKED",
       "success": true,
       "time_s": 52.9,
-      "distance_m": 34.7,
+      "distance_m": 34.5,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "A29",
         "bay_kind": "angled",
         "bay_was_free": true,
-        "overlap": 0.991,
-        "axis_error_deg": 3.4,
-        "center_error_m": 0.215,
-        "along_error_m": 0.079,
-        "lateral_error_m": 0.199
+        "overlap": 1.0,
+        "axis_error_deg": 3.3,
+        "center_error_m": 0.201,
+        "along_error_m": 0.092,
+        "lateral_error_m": 0.179
       },
-      "message": "parked after 52.9 s and 34.7 m",
-      "localization_error_m": 0.107,
-      "park_time_s": 13.3,
+      "message": "parked after 52.9 s and 34.5 m",
+      "localization_error_m": 0.106,
+      "park_time_s": 13.1,
       "decision_times_s": [
-        1.456,
-        2.093,
-        5.817,
-        2.929,
-        22.543
+        1.478,
+        3.71,
+        6.539,
+        4.105,
+        20.816
       ],
-      "wall_s": 54.8
+      "wall_s": 61.4
     },
     {
       "seed": 6004,
@@ -184,58 +176,45 @@
       "localization_error_m": 0.034,
       "park_time_s": 19.6,
       "decision_times_s": [
-        1.297,
-        28.084
+        1.405,
+        28.888
       ],
-      "wall_s": 42.7
+      "wall_s": 44.0
     },
     {
       "seed": 6005,
       "free_bays": 12,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 183.5,
-      "distance_m": 130.7,
+      "time_s": 94.5,
+      "distance_m": 69.0,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P09",
-        "bay_kind": "perpendicular",
+        "bay": "P33",
+        "bay_kind": "parallel",
         "bay_was_free": true,
-        "overlap": 1.0,
-        "axis_error_deg": 3.3,
-        "center_error_m": 0.241,
-        "along_error_m": 0.023,
-        "lateral_error_m": 0.239
+        "overlap": 0.9,
+        "axis_error_deg": 0.5,
+        "center_error_m": 0.915,
+        "along_error_m": 0.872,
+        "lateral_error_m": 0.277
       },
-      "message": "parked after 183.5 s and 130.7 m",
-      "localization_error_m": 0.011,
-      "park_time_s": 8.5,
+      "message": "parked after 94.5 s and 69.0 m",
+      "localization_error_m": 0.077,
+      "park_time_s": 28.5,
       "decision_times_s": [
-        2.889,
-        3.28,
-        5.554,
-        2.633,
-        3.136,
-        3.045,
-        2.721,
-        7.464,
-        6.973,
-        6.421,
-        5.899,
-        5.438,
-        5.214,
-        4.39,
-        3.307,
-        3.323,
-        4.669,
-        5.305,
-        5.746,
-        5.568,
-        5.485,
-        3.147
+        2.884,
+        3.053,
+        5.266,
+        2.656,
+        3.113,
+        3.233,
+        3.213,
+        4.082,
+        3.701
       ],
-      "wall_s": 189.3
+      "wall_s": 76.6
     },
     {
       "seed": 6006,
@@ -260,9 +239,9 @@
       "localization_error_m": 0.049,
       "park_time_s": 14.4,
       "decision_times_s": [
-        0.617
+        0.64
       ],
-      "wall_s": 6.9
+      "wall_s": 7.7
     },
     {
       "seed": 6007,
@@ -287,42 +266,47 @@
       "localization_error_m": 0.063,
       "park_time_s": 35.0,
       "decision_times_s": [
-        3.479,
-        34.413,
-        25.938
+        3.632,
+        33.653,
+        24.246
       ],
-      "wall_s": 82.2
+      "wall_s": 81.0
     },
     {
       "seed": 6008,
       "free_bays": 25,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 50.6,
-      "distance_m": 34.3,
+      "time_s": 51.8,
+      "distance_m": 38.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P04",
+        "bay": "P06",
         "bay_kind": "parallel",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.8,
-        "center_error_m": 0.285,
-        "along_error_m": 0.15,
-        "lateral_error_m": 0.242
+        "axis_error_deg": 0.1,
+        "center_error_m": 0.935,
+        "along_error_m": 0.904,
+        "lateral_error_m": 0.24
       },
-      "message": "parked after 50.6 s and 34.3 m",
-      "localization_error_m": 0.108,
-      "park_time_s": 23.0,
+      "message": "parked after 51.8 s and 38.3 m",
+      "localization_error_m": 0.171,
+      "park_time_s": 17.0,
       "decision_times_s": [
-        2.065,
-        3.207,
-        2.099,
-        4.177,
-        19.526
+        2.095,
+        2.533,
+        1.989,
+        5.24,
+        2.91,
+        1.516,
+        2.275,
+        2.259,
+        1.948,
+        12.985
       ],
-      "wall_s": 54.7
+      "wall_s": 58.4
     },
     {
       "seed": 6009,
@@ -347,10 +331,10 @@
       "localization_error_m": 0.017,
       "park_time_s": 15.2,
       "decision_times_s": [
-        1.66,
-        16.762
+        1.778,
+        17.281
       ],
-      "wall_s": 29.1
+      "wall_s": 29.6
     },
     {
       "seed": 6010,
@@ -375,15 +359,15 @@
       "localization_error_m": 0.264,
       "park_time_s": 28.9,
       "decision_times_s": [
-        1.448,
-        3.633,
-        2.047,
-        2.523,
-        4.763,
-        3.19,
-        11.386
+        1.626,
+        3.812,
+        2.138,
+        2.662,
+        4.835,
+        2.959,
+        18.063
       ],
-      "wall_s": 62.2
+      "wall_s": 74.1
     },
     {
       "seed": 6011,
@@ -408,18 +392,18 @@
       "localization_error_m": 0.014,
       "park_time_s": 18.7,
       "decision_times_s": [
-        2.224,
-        4.983
+        2.272,
+        5.225
       ],
-      "wall_s": 19.4
+      "wall_s": 20.6
     },
     {
       "seed": 6012,
       "free_bays": 23,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 48.7,
-      "distance_m": 33.9,
+      "time_s": 58.3,
+      "distance_m": 39.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -427,21 +411,22 @@
         "bay_kind": "parallel",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.8,
-        "center_error_m": 0.505,
-        "along_error_m": 0.492,
-        "lateral_error_m": 0.113
+        "axis_error_deg": 0.6,
+        "center_error_m": 0.576,
+        "along_error_m": 0.558,
+        "lateral_error_m": 0.144
       },
-      "message": "parked after 48.7 s and 33.9 m",
-      "localization_error_m": 0.11,
-      "park_time_s": 25.9,
+      "message": "parked after 58.3 s and 39.3 m",
+      "localization_error_m": 0.15,
+      "park_time_s": 27.7,
       "decision_times_s": [
-        3.334,
-        4.192,
-        2.46,
-        27.891
+        3.238,
+        3.606,
+        2.475,
+        2.8,
+        12.306
       ],
-      "wall_s": 59.5
+      "wall_s": 54.4
     },
     {
       "seed": 6013,
@@ -466,17 +451,17 @@
       "localization_error_m": 0.054,
       "park_time_s": 19.9,
       "decision_times_s": [
-        17.629
+        18.035
       ],
-      "wall_s": 27.2
+      "wall_s": 28.5
     },
     {
       "seed": 6014,
       "free_bays": 13,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 39.9,
-      "distance_m": 26.9,
+      "time_s": 36.9,
+      "distance_m": 24.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -484,20 +469,20 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.4,
-        "center_error_m": 0.099,
-        "along_error_m": 0.047,
-        "lateral_error_m": 0.087
+        "axis_error_deg": 2.1,
+        "center_error_m": 0.098,
+        "along_error_m": 0.09,
+        "lateral_error_m": 0.039
       },
-      "message": "parked after 39.9 s and 26.9 m",
-      "localization_error_m": 0.056,
-      "park_time_s": 23.1,
+      "message": "parked after 36.9 s and 24.4 m",
+      "localization_error_m": 0.058,
+      "park_time_s": 22.8,
       "decision_times_s": [
-        5.84,
-        1.87,
-        1.141
+        5.971,
+        2.626,
+        1.006
       ],
-      "wall_s": 27.9
+      "wall_s": 28.0
     },
     {
       "seed": 6015,
@@ -522,43 +507,43 @@
       "localization_error_m": 0.014,
       "park_time_s": 17.8,
       "decision_times_s": [
-        1.004,
+        1.181,
         6.806
       ],
-      "wall_s": 19.8
+      "wall_s": 20.2
     },
     {
       "seed": 6016,
       "free_bays": 11,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 76.3,
-      "distance_m": 55.1,
+      "time_s": 69.8,
+      "distance_m": 47.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "P01",
         "bay_kind": "parallel",
         "bay_was_free": true,
-        "overlap": 1.0,
-        "axis_error_deg": 0.8,
-        "center_error_m": 0.286,
-        "along_error_m": 0.028,
-        "lateral_error_m": 0.285
+        "overlap": 0.874,
+        "axis_error_deg": 3.3,
+        "center_error_m": 0.384,
+        "along_error_m": 0.052,
+        "lateral_error_m": 0.38
       },
-      "message": "parked after 76.3 s and 55.1 m",
-      "localization_error_m": 0.196,
-      "park_time_s": 27.5,
+      "message": "parked after 69.8 s and 47.4 m",
+      "localization_error_m": 0.193,
+      "park_time_s": 26.4,
       "decision_times_s": [
-        1.718,
-        3.829,
-        2.833,
-        5.044,
-        2.499,
-        2.872,
-        18.827
+        1.789,
+        1.982,
+        2.579,
+        4.368,
+        2.135,
+        2.899,
+        17.911
       ],
-      "wall_s": 72.2
+      "wall_s": 66.3
     },
     {
       "seed": 6017,
@@ -583,21 +568,21 @@
       "localization_error_m": 0.042,
       "park_time_s": 22.1,
       "decision_times_s": [
-        3.318,
-        48.926,
-        20.226,
-        1.429,
-        16.609
+        3.243,
+        46.445,
+        34.347,
+        1.543,
+        21.018
       ],
-      "wall_s": 117.6
+      "wall_s": 138.7
     },
     {
       "seed": 6018,
       "free_bays": 14,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 48.7,
-      "distance_m": 36.4,
+      "time_s": 49.4,
+      "distance_m": 35.9,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -606,21 +591,21 @@
         "bay_was_free": true,
         "overlap": 1.0,
         "axis_error_deg": 1.2,
-        "center_error_m": 0.163,
-        "along_error_m": 0.011,
-        "lateral_error_m": 0.163
+        "center_error_m": 0.16,
+        "along_error_m": 0.073,
+        "lateral_error_m": 0.142
       },
-      "message": "parked after 48.7 s and 36.4 m",
-      "localization_error_m": 0.056,
-      "park_time_s": 16.7,
+      "message": "parked after 49.4 s and 35.9 m",
+      "localization_error_m": 0.073,
+      "park_time_s": 17.4,
       "decision_times_s": [
-        1.346,
-        1.57,
-        3.833,
-        2.955,
-        20.523
+        1.511,
+        1.461,
+        1.317,
+        1.221,
+        12.919
       ],
-      "wall_s": 52.5
+      "wall_s": 37.2
     },
     {
       "seed": 6019,
@@ -645,10 +630,10 @@
       "localization_error_m": 0.053,
       "park_time_s": 28.3,
       "decision_times_s": [
-        3.19,
-        30.035
+        3.02,
+        20.329
       ],
-      "wall_s": 45.4
+      "wall_s": 35.9
     },
     {
       "seed": 6020,
@@ -673,10 +658,10 @@
       "localization_error_m": 0.014,
       "park_time_s": 20.7,
       "decision_times_s": [
-        2.196,
-        0.831
+        1.929,
+        0.864
       ],
-      "wall_s": 11.3
+      "wall_s": 11.9
     },
     {
       "seed": 6021,
@@ -701,18 +686,18 @@
       "localization_error_m": 0.026,
       "park_time_s": 12.0,
       "decision_times_s": [
-        1.372,
-        0.44
+        1.483,
+        0.492
       ],
-      "wall_s": 7.9
+      "wall_s": 8.3
     },
     {
       "seed": 6022,
       "free_bays": 18,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 40.2,
-      "distance_m": 24.6,
+      "time_s": 27.2,
+      "distance_m": 16.8,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -720,21 +705,20 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.5,
-        "center_error_m": 0.279,
-        "along_error_m": 0.064,
-        "lateral_error_m": 0.271
+        "axis_error_deg": 0.1,
+        "center_error_m": 0.235,
+        "along_error_m": 0.052,
+        "lateral_error_m": 0.229
       },
-      "message": "parked after 40.2 s and 24.6 m",
-      "localization_error_m": 0.022,
-      "park_time_s": 8.7,
+      "message": "parked after 27.2 s and 16.8 m",
+      "localization_error_m": 0.003,
+      "park_time_s": 9.4,
       "decision_times_s": [
-        1.264,
-        2.001,
-        1.504,
-        0.91
+        1.386,
+        3.305,
+        1.383
       ],
-      "wall_s": 18.5
+      "wall_s": 18.7
     },
     {
       "seed": 6023,
@@ -759,18 +743,18 @@
       "localization_error_m": 0.018,
       "park_time_s": 19.1,
       "decision_times_s": [
-        0.698,
-        0.369
+        0.719,
+        0.669
       ],
-      "wall_s": 8.4
+      "wall_s": 13.0
     },
     {
       "seed": 6024,
       "free_bays": 27,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 89.5,
-      "distance_m": 64.8,
+      "time_s": 96.9,
+      "distance_m": 71.1,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -778,36 +762,36 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.6,
-        "center_error_m": 0.167,
-        "along_error_m": 0.014,
-        "lateral_error_m": 0.167
+        "axis_error_deg": 1.9,
+        "center_error_m": 0.236,
+        "along_error_m": 0.066,
+        "lateral_error_m": 0.227
       },
-      "message": "parked after 89.5 s and 64.8 m",
-      "localization_error_m": 0.222,
-      "park_time_s": 19.5,
+      "message": "parked after 96.9 s and 71.1 m",
+      "localization_error_m": 0.238,
+      "park_time_s": 23.7,
       "decision_times_s": [
-        1.698,
-        3.939,
-        3.547,
-        2.53,
-        3.543,
-        3.408,
-        2.015,
-        3.459,
-        3.342,
-        4.122,
-        23.818
+        2.923,
+        3.566,
+        2.202,
+        2.21,
+        3.128,
+        4.244,
+        2.572,
+        2.716,
+        2.039,
+        2.399,
+        28.19
       ],
-      "wall_s": 93.0
+      "wall_s": 103.1
     },
     {
       "seed": 6025,
       "free_bays": 13,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 36.8,
-      "distance_m": 25.6,
+      "time_s": 39.2,
+      "distance_m": 27.7,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -815,21 +799,21 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 3.1,
-        "center_error_m": 0.202,
-        "along_error_m": 0.052,
-        "lateral_error_m": 0.195
+        "axis_error_deg": 4.1,
+        "center_error_m": 0.22,
+        "along_error_m": 0.003,
+        "lateral_error_m": 0.22
       },
-      "message": "parked after 36.8 s and 25.6 m",
-      "localization_error_m": 0.066,
-      "park_time_s": 11.0,
+      "message": "parked after 39.2 s and 27.7 m",
+      "localization_error_m": 0.075,
+      "park_time_s": 17.2,
       "decision_times_s": [
-        1.674,
-        1.599,
-        1.641,
-        16.137
+        3.079,
+        2.305,
+        2.371,
+        23.264
       ],
-      "wall_s": 33.7
+      "wall_s": 49.5
     },
     {
       "seed": 6026,
@@ -854,10 +838,10 @@
       "localization_error_m": 0.049,
       "park_time_s": 15.9,
       "decision_times_s": [
-        1.147,
-        10.447
+        2.042,
+        14.102
       ],
-      "wall_s": 21.2
+      "wall_s": 27.2
     },
     {
       "seed": 6027,
@@ -882,70 +866,57 @@
       "localization_error_m": 0.029,
       "park_time_s": 10.9,
       "decision_times_s": [
-        3.144,
-        2.245,
-        1.299,
-        2.047,
-        0.552
+        2.856,
+        2.716,
+        3.798,
+        3.128,
+        0.86
       ],
-      "wall_s": 22.8
+      "wall_s": 31.0
     },
     {
       "seed": 6028,
       "free_bays": 44,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 254.1,
-      "distance_m": 187.9,
+      "time_s": 135.2,
+      "distance_m": 103.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "A43",
         "bay_kind": "angled",
         "bay_was_free": true,
-        "overlap": 0.957,
-        "axis_error_deg": 2.0,
-        "center_error_m": 0.338,
-        "along_error_m": 0.315,
-        "lateral_error_m": 0.121
+        "overlap": 0.991,
+        "axis_error_deg": 0.9,
+        "center_error_m": 0.22,
+        "along_error_m": 0.199,
+        "lateral_error_m": 0.094
       },
-      "message": "parked after 254.1 s and 187.9 m",
-      "localization_error_m": 0.222,
-      "park_time_s": 16.1,
+      "message": "parked after 135.2 s and 103.4 m",
+      "localization_error_m": 0.135,
+      "park_time_s": 8.5,
       "decision_times_s": [
-        2.792,
-        2.947,
-        2.086,
-        2.05,
-        3.733,
-        5.009,
-        6.466,
-        6.264,
-        6.792,
-        6.213,
-        5.428,
-        4.485,
-        3.511,
-        4.887,
-        5.596,
-        5.464,
-        26.865,
-        7.128,
-        6.868,
-        4.136,
-        3.537,
-        3.424,
-        4.261,
-        7.464,
-        3.564,
-        3.663,
-        3.442,
-        4.54,
-        4.888,
-        5.283,
-        6.838
+        2.645,
+        3.025,
+        3.236,
+        3.432,
+        6.525,
+        3.906,
+        3.513,
+        3.47,
+        4.669,
+        3.727,
+        3.692,
+        4.46,
+        5.335,
+        5.305,
+        5.589,
+        6.081,
+        6.087,
+        3.432
       ],
-      "wall_s": 293.5
+      "wall_s": 148.9
     },
     {
       "seed": 6029,
@@ -970,10 +941,10 @@
       "localization_error_m": 0.02,
       "park_time_s": 8.8,
       "decision_times_s": [
-        2.029,
-        0.715
+        3.369,
+        1.241
       ],
-      "wall_s": 12.9
+      "wall_s": 19.8
     },
     {
       "seed": 6030,
@@ -998,10 +969,10 @@
       "localization_error_m": 0.049,
       "park_time_s": 13.9,
       "decision_times_s": [
-        0.711,
-        0.6
+        1.183,
+        1.013
       ],
-      "wall_s": 7.9
+      "wall_s": 12.9
     },
     {
       "seed": 6031,
@@ -1026,11 +997,11 @@
       "localization_error_m": 0.044,
       "park_time_s": 9.7,
       "decision_times_s": [
-        5.007,
-        1.357,
-        9.562
+        5.227,
+        1.407,
+        8.81
       ],
-      "wall_s": 33.7
+      "wall_s": 34.5
     },
     {
       "seed": 6032,
@@ -1055,11 +1026,11 @@
       "localization_error_m": 0.065,
       "park_time_s": 16.6,
       "decision_times_s": [
-        0.919,
-        1.593,
-        0.995
+        1.481,
+        2.548,
+        1.113
       ],
-      "wall_s": 17.3
+      "wall_s": 21.7
     },
     {
       "seed": 6033,
@@ -1084,10 +1055,10 @@
       "localization_error_m": 0.007,
       "park_time_s": 8.8,
       "decision_times_s": [
-        1.538,
-        1.471
+        1.76,
+        1.532
       ],
-      "wall_s": 20.5
+      "wall_s": 21.9
     },
     {
       "seed": 6034,
@@ -1112,10 +1083,10 @@
       "localization_error_m": 0.043,
       "park_time_s": 31.5,
       "decision_times_s": [
-        2.888,
-        25.204
+        3.274,
+        25.532
       ],
-      "wall_s": 45.4
+      "wall_s": 46.9
     },
     {
       "seed": 6035,
@@ -1140,13 +1111,13 @@
       "localization_error_m": 0.077,
       "park_time_s": 23.2,
       "decision_times_s": [
-        1.46,
-        3.507,
-        4.782,
-        2.327,
-        20.063
+        1.487,
+        3.562,
+        6.819,
+        2.214,
+        20.092
       ],
-      "wall_s": 57.9
+      "wall_s": 60.2
     },
     {
       "seed": 6036,
@@ -1171,11 +1142,11 @@
       "localization_error_m": 0.036,
       "park_time_s": 9.1,
       "decision_times_s": [
-        4.403,
-        1.643,
-        7.386
+        4.586,
+        1.798,
+        7.42
       ],
-      "wall_s": 24.9
+      "wall_s": 25.6
     },
     {
       "seed": 6037,
@@ -1200,9 +1171,9 @@
       "localization_error_m": 0.009,
       "park_time_s": 22.8,
       "decision_times_s": [
-        24.128
+        24.635
       ],
-      "wall_s": 34.7
+      "wall_s": 35.9
     },
     {
       "seed": 6038,
@@ -1227,10 +1198,10 @@
       "localization_error_m": 0.057,
       "park_time_s": 30.8,
       "decision_times_s": [
-        1.974,
-        33.769
+        1.977,
+        34.592
       ],
-      "wall_s": 52.9
+      "wall_s": 55.3
     },
     {
       "seed": 6039,
@@ -1255,9 +1226,9 @@
       "localization_error_m": 0.019,
       "park_time_s": 14.0,
       "decision_times_s": [
-        0.653
+        0.649
       ],
-      "wall_s": 7.3
+      "wall_s": 7.8
     },
     {
       "seed": 6040,
@@ -1282,9 +1253,9 @@
       "localization_error_m": 0.027,
       "park_time_s": 19.5,
       "decision_times_s": [
-        3.629,
-        3.399,
-        27.461
+        3.475,
+        3.477,
+        26.944
       ],
       "wall_s": 49.1
     },
@@ -1311,10 +1282,10 @@
       "localization_error_m": 0.113,
       "park_time_s": 25.3,
       "decision_times_s": [
-        2.297,
-        0.67
+        2.58,
+        0.653
       ],
-      "wall_s": 18.5
+      "wall_s": 18.0
     },
     {
       "seed": 6042,
@@ -1339,20 +1310,20 @@
       "localization_error_m": 0.066,
       "park_time_s": 22.7,
       "decision_times_s": [
-        2.185,
-        2.762,
-        4.2,
-        1.388
+        2.171,
+        2.867,
+        2.602,
+        1.57
       ],
-      "wall_s": 31.3
+      "wall_s": 31.7
     },
     {
       "seed": 6043,
       "free_bays": 15,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 81.4,
-      "distance_m": 59.9,
+      "time_s": 61.3,
+      "distance_m": 46.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -1360,25 +1331,24 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.3,
-        "center_error_m": 0.094,
-        "along_error_m": 0.062,
-        "lateral_error_m": 0.07
+        "axis_error_deg": 2.5,
+        "center_error_m": 0.103,
+        "along_error_m": 0.018,
+        "lateral_error_m": 0.101
       },
-      "message": "parked after 81.4 s and 59.9 m",
-      "localization_error_m": 0.055,
-      "park_time_s": 25.6,
+      "message": "parked after 61.3 s and 46.4 m",
+      "localization_error_m": 0.043,
+      "park_time_s": 16.7,
       "decision_times_s": [
-        1.592,
-        3.148,
-        2.581,
-        1.928,
-        2.186,
-        2.262,
-        2.561,
-        24.425
+        1.473,
+        3.369,
+        2.505,
+        2.383,
+        3.555,
+        2.587,
+        28.657
       ],
-      "wall_s": 77.4
+      "wall_s": 74.1
     },
     {
       "seed": 6044,
@@ -1403,10 +1373,10 @@
       "localization_error_m": 0.038,
       "park_time_s": 20.8,
       "decision_times_s": [
-        2.401,
-        25.407
+        2.525,
+        25.72
       ],
-      "wall_s": 38.4
+      "wall_s": 41.2
     },
     {
       "seed": 6045,
@@ -1431,11 +1401,11 @@
       "localization_error_m": 0.068,
       "park_time_s": 8.8,
       "decision_times_s": [
-        1.63,
-        2.561,
-        1.322
+        1.844,
+        2.54,
+        1.271
       ],
-      "wall_s": 24.5
+      "wall_s": 25.7
     },
     {
       "seed": 6046,
@@ -1460,11 +1430,11 @@
       "localization_error_m": 0.098,
       "park_time_s": 17.2,
       "decision_times_s": [
-        1.748,
-        3.7,
-        25.003
+        1.747,
+        4.029,
+        26.414
       ],
-      "wall_s": 45.0
+      "wall_s": 47.1
     },
     {
       "seed": 6047,
@@ -1489,10 +1459,10 @@
       "localization_error_m": 0.024,
       "park_time_s": 20.7,
       "decision_times_s": [
-        1.324,
-        21.351
+        2.08,
+        20.767
       ],
-      "wall_s": 35.4
+      "wall_s": 35.6
     },
     {
       "seed": 6048,
@@ -1517,15 +1487,15 @@
       "localization_error_m": 0.064,
       "park_time_s": 13.3,
       "decision_times_s": [
-        1.784,
-        2.657,
-        2.699,
-        2.678,
-        3.726,
-        3.579,
-        1.544
+        1.801,
+        2.587,
+        2.79,
+        2.891,
+        3.379,
+        3.435,
+        1.406
       ],
-      "wall_s": 46.9
+      "wall_s": 46.8
     },
     {
       "seed": 6049,
@@ -1550,10 +1520,10 @@
       "localization_error_m": 0.027,
       "park_time_s": 20.4,
       "decision_times_s": [
-        1.186,
-        22.057
+        1.407,
+        24.439
       ],
-      "wall_s": 35.5
+      "wall_s": 39.5
     },
     {
       "seed": 6050,
@@ -1578,11 +1548,11 @@
       "localization_error_m": 0.047,
       "park_time_s": 18.0,
       "decision_times_s": [
-        2.929,
-        1.861,
-        1.127
+        3.067,
+        1.837,
+        1.172
       ],
-      "wall_s": 27.8
+      "wall_s": 28.8
     },
     {
       "seed": 6051,
@@ -1607,19 +1577,19 @@
       "localization_error_m": 0.066,
       "park_time_s": 26.2,
       "decision_times_s": [
-        2.229,
-        3.338,
-        18.083
+        2.145,
+        5.531,
+        30.785
       ],
-      "wall_s": 40.4
+      "wall_s": 56.3
     },
     {
       "seed": 6052,
       "free_bays": 25,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 64.4,
-      "distance_m": 45.2,
+      "time_s": 46.5,
+      "distance_m": 33.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -1627,22 +1597,22 @@
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 4.7,
-        "center_error_m": 0.128,
-        "along_error_m": 0.112,
-        "lateral_error_m": 0.061
+        "axis_error_deg": 3.1,
+        "center_error_m": 0.073,
+        "along_error_m": 0.067,
+        "lateral_error_m": 0.027
       },
-      "message": "parked after 64.4 s and 45.2 m",
-      "localization_error_m": 0.018,
-      "park_time_s": 8.5,
+      "message": "parked after 46.5 s and 33.4 m",
+      "localization_error_m": 0.033,
+      "park_time_s": 12.9,
       "decision_times_s": [
-        1.726,
-        1.813,
-        2.192,
-        2.614,
-        1.101
+        1.747,
+        1.897,
+        2.039,
+        4.101,
+        18.001
       ],
-      "wall_s": 40.3
+      "wall_s": 52.0
     },
     {
       "seed": 6053,
@@ -1667,11 +1637,11 @@
       "localization_error_m": 0.068,
       "park_time_s": 22.3,
       "decision_times_s": [
-        3.007,
-        1.842,
-        3.167
+        5.167,
+        3.011,
+        5.389
       ],
-      "wall_s": 17.5
+      "wall_s": 27.8
     },
     {
       "seed": 6054,
@@ -1696,11 +1666,11 @@
       "localization_error_m": 0.021,
       "park_time_s": 8.6,
       "decision_times_s": [
-        2.106,
-        1.355,
-        0.796
+        3.542,
+        1.583,
+        0.805
       ],
-      "wall_s": 20.3
+      "wall_s": 24.3
     },
     {
       "seed": 6055,
@@ -1725,74 +1695,75 @@
       "localization_error_m": 0.017,
       "park_time_s": 25.0,
       "decision_times_s": [
-        22.937
+        26.883
       ],
-      "wall_s": 34.8
+      "wall_s": 39.9
     },
     {
       "seed": 6056,
       "free_bays": 11,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 40.7,
-      "distance_m": 30.1,
+      "time_s": 43.0,
+      "distance_m": 30.7,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P37",
+        "bay": "P31",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.9,
-        "center_error_m": 0.072,
-        "along_error_m": 0.009,
-        "lateral_error_m": 0.071
+        "axis_error_deg": 0.6,
+        "center_error_m": 0.122,
+        "along_error_m": 0.071,
+        "lateral_error_m": 0.099
       },
-      "message": "parked after 40.7 s and 30.1 m",
-      "localization_error_m": 0.066,
-      "park_time_s": 10.3,
+      "message": "parked after 43.0 s and 30.7 m",
+      "localization_error_m": 0.06,
+      "park_time_s": 20.2,
       "decision_times_s": [
-        1.595,
-        2.279,
-        3.475,
-        2.06,
-        0.836
+        1.546,
+        2.292,
+        2.538,
+        31.305
       ],
-      "wall_s": 28.8
+      "wall_s": 59.5
     },
     {
       "seed": 6057,
       "free_bays": 12,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 71.6,
-      "distance_m": 50.7,
+      "time_s": 82.4,
+      "distance_m": 59.6,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P05",
-        "bay_kind": "parallel",
+        "bay": "P12",
+        "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.2,
-        "center_error_m": 0.57,
-        "along_error_m": 0.531,
-        "lateral_error_m": 0.206
+        "axis_error_deg": 0.3,
+        "center_error_m": 0.066,
+        "along_error_m": 0.058,
+        "lateral_error_m": 0.03
       },
-      "message": "parked after 71.6 s and 50.7 m",
-      "localization_error_m": 0.096,
-      "park_time_s": 28.0,
+      "message": "parked after 82.4 s and 59.6 m",
+      "localization_error_m": 0.104,
+      "park_time_s": 18.4,
       "decision_times_s": [
-        3.672,
-        3.265,
-        3.377,
-        2.847,
-        4.0,
-        3.169,
-        1.975,
-        11.329
+        3.621,
+        3.861,
+        3.276,
+        3.652,
+        3.97,
+        3.224,
+        3.399,
+        3.869,
+        5.602,
+        30.972
       ],
-      "wall_s": 60.9
+      "wall_s": 104.9
     },
     {
       "seed": 6058,
@@ -1817,18 +1788,18 @@
       "localization_error_m": 0.025,
       "park_time_s": 25.1,
       "decision_times_s": [
-        1.511,
-        21.97
+        2.663,
+        23.565
       ],
-      "wall_s": 36.0
+      "wall_s": 42.2
     },
     {
       "seed": 6059,
       "free_bays": 12,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 74.1,
-      "distance_m": 51.5,
+      "time_s": 76.4,
+      "distance_m": 53.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -1836,25 +1807,25 @@
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.6,
-        "center_error_m": 0.066,
-        "along_error_m": 0.066,
-        "lateral_error_m": 0.003
+        "axis_error_deg": 1.3,
+        "center_error_m": 0.045,
+        "along_error_m": 0.033,
+        "lateral_error_m": 0.032
       },
-      "message": "parked after 74.1 s and 51.5 m",
-      "localization_error_m": 0.141,
-      "park_time_s": 19.9,
+      "message": "parked after 76.4 s and 53.3 m",
+      "localization_error_m": 0.113,
+      "park_time_s": 22.6,
       "decision_times_s": [
-        3.186,
-        13.418,
-        2.087,
-        1.964,
-        1.813,
-        2.469,
-        1.451,
-        5.76
+        3.397,
+        13.435,
+        3.697,
+        3.405,
+        3.274,
+        5.675,
+        1.599,
+        5.422
       ],
-      "wall_s": 55.1
+      "wall_s": 74.0
     },
     {
       "seed": 6060,
@@ -1879,11 +1850,11 @@
       "localization_error_m": 0.082,
       "park_time_s": 19.0,
       "decision_times_s": [
-        4.831,
-        2.144,
-        1.342
+        5.078,
+        3.916,
+        2.489
       ],
-      "wall_s": 19.7
+      "wall_s": 27.9
     },
     {
       "seed": 6061,
@@ -1908,43 +1879,40 @@
       "localization_error_m": 0.038,
       "park_time_s": 20.6,
       "decision_times_s": [
-        1.154,
-        9.897
+        1.873,
+        17.327
       ],
-      "wall_s": 20.1
+      "wall_s": 33.1
     },
     {
       "seed": 6062,
       "free_bays": 16,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 81.4,
-      "distance_m": 62.7,
+      "time_s": 47.0,
+      "distance_m": 28.9,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "A31",
         "bay_kind": "angled",
         "bay_was_free": true,
-        "overlap": 1.0,
-        "axis_error_deg": 1.5,
-        "center_error_m": 0.24,
-        "along_error_m": 0.239,
+        "overlap": 0.996,
+        "axis_error_deg": 9.6,
+        "center_error_m": 0.07,
+        "along_error_m": 0.066,
         "lateral_error_m": 0.023
       },
-      "message": "parked after 81.4 s and 62.7 m",
-      "localization_error_m": 0.136,
-      "park_time_s": 24.2,
+      "message": "parked after 47.0 s and 28.9 m",
+      "localization_error_m": 0.075,
+      "park_time_s": 13.8,
       "decision_times_s": [
-        0.861,
-        0.961,
-        6.744,
-        2.251,
-        1.94,
-        1.542,
-        10.614
+        1.531,
+        1.737,
+        7.821,
+        1.982
       ],
-      "wall_s": 54.7
+      "wall_s": 36.8
     },
     {
       "seed": 6063,
@@ -1969,9 +1937,9 @@
       "localization_error_m": 0.047,
       "park_time_s": 18.7,
       "decision_times_s": [
-        10.16
+        12.807
       ],
-      "wall_s": 18.7
+      "wall_s": 23.0
     },
     {
       "seed": 6064,
@@ -1996,86 +1964,87 @@
       "localization_error_m": 0.168,
       "park_time_s": 18.9,
       "decision_times_s": [
-        0.698,
-        1.61,
-        1.041,
-        15.477
+        0.739,
+        1.68,
+        1.286,
+        27.033
       ],
-      "wall_s": 31.9
+      "wall_s": 48.6
     },
     {
       "seed": 6065,
       "free_bays": 9,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 112.1,
-      "distance_m": 79.4,
+      "time_s": 102.2,
+      "distance_m": 78.0,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P12",
+        "bay": "P14",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.1,
-        "center_error_m": 0.107,
-        "along_error_m": 0.083,
-        "lateral_error_m": 0.069
+        "axis_error_deg": 3.2,
+        "center_error_m": 0.162,
+        "along_error_m": 0.025,
+        "lateral_error_m": 0.16
       },
-      "message": "parked after 112.1 s and 79.4 m",
-      "localization_error_m": 0.108,
-      "park_time_s": 16.9,
+      "message": "parked after 102.2 s and 78.0 m",
+      "localization_error_m": 0.096,
+      "park_time_s": 19.0,
       "decision_times_s": [
-        1.675,
-        2.515,
-        1.579,
-        3.757,
-        2.803,
-        5.324,
-        4.915,
-        1.306,
-        4.167,
-        4.986,
-        2.555,
-        3.821,
-        6.996,
-        1.411
+        1.671,
+        1.573,
+        2.647,
+        6.376,
+        2.154,
+        9.27,
+        2.957,
+        2.006,
+        2.094,
+        6.915,
+        3.124,
+        2.726,
+        3.449,
+        29.747
       ],
-      "wall_s": 92.3
+      "wall_s": 125.5
     },
     {
       "seed": 6066,
       "free_bays": 33,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 69.7,
-      "distance_m": 51.8,
+      "time_s": 76.6,
+      "distance_m": 56.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "P25",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
-        "overlap": 0.978,
-        "axis_error_deg": 0.7,
-        "center_error_m": 0.364,
-        "along_error_m": 0.119,
-        "lateral_error_m": 0.344
+        "overlap": 1.0,
+        "axis_error_deg": 1.4,
+        "center_error_m": 0.324,
+        "along_error_m": 0.147,
+        "lateral_error_m": 0.289
       },
-      "message": "parked after 69.7 s and 51.8 m",
-      "localization_error_m": 0.084,
-      "park_time_s": 14.7,
+      "message": "parked after 76.6 s and 56.4 m",
+      "localization_error_m": 0.098,
+      "park_time_s": 12.6,
       "decision_times_s": [
-        1.364,
-        1.046,
-        2.209,
-        1.848,
-        1.772,
-        1.981,
-        3.179,
-        1.523
+        1.578,
+        1.89,
+        3.404,
+        2.995,
+        2.871,
+        3.534,
+        3.123,
+        3.412,
+        1.762
       ],
-      "wall_s": 40.9
+      "wall_s": 63.4
     },
     {
       "seed": 6067,
@@ -2100,11 +2069,11 @@
       "localization_error_m": 0.01,
       "park_time_s": 15.8,
       "decision_times_s": [
-        1.77,
-        2.611,
-        3.607
+        2.791,
+        4.528,
+        5.926
       ],
-      "wall_s": 17.6
+      "wall_s": 28.7
     },
     {
       "seed": 6068,
@@ -2129,12 +2098,12 @@
       "localization_error_m": 0.04,
       "park_time_s": 9.4,
       "decision_times_s": [
-        1.501,
-        7.181,
-        1.698,
-        12.629
+        2.218,
+        7.173,
+        1.697,
+        12.976
       ],
-      "wall_s": 40.6
+      "wall_s": 42.3
     },
     {
       "seed": 6069,
@@ -2159,20 +2128,20 @@
       "localization_error_m": 0.047,
       "park_time_s": 23.4,
       "decision_times_s": [
-        1.168,
-        2.417,
-        2.083,
-        13.715
+        1.736,
+        3.873,
+        3.238,
+        13.141
       ],
-      "wall_s": 40.9
+      "wall_s": 46.2
     },
     {
       "seed": 6070,
       "free_bays": 12,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 31.0,
-      "distance_m": 21.1,
+      "time_s": 28.9,
+      "distance_m": 19.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -2180,81 +2149,88 @@
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.7,
-        "center_error_m": 0.163,
-        "along_error_m": 0.128,
-        "lateral_error_m": 0.101
+        "axis_error_deg": 1.5,
+        "center_error_m": 0.224,
+        "along_error_m": 0.152,
+        "lateral_error_m": 0.165
       },
-      "message": "parked after 31.0 s and 21.1 m",
-      "localization_error_m": 0.049,
-      "park_time_s": 15.8,
+      "message": "parked after 28.9 s and 19.3 m",
+      "localization_error_m": 0.043,
+      "park_time_s": 8.6,
       "decision_times_s": [
-        2.492,
-        2.162,
-        1.382
+        2.256,
+        2.633,
+        2.308,
+        2.692,
+        1.658
       ],
-      "wall_s": 20.9
+      "wall_s": 26.1
     },
     {
       "seed": 6071,
       "free_bays": 30,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 61.4,
-      "distance_m": 40.0,
+      "time_s": 44.2,
+      "distance_m": 30.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P23",
+        "bay": "P24",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.2,
-        "center_error_m": 0.128,
-        "along_error_m": 0.055,
-        "lateral_error_m": 0.116
+        "axis_error_deg": 0.4,
+        "center_error_m": 0.137,
+        "along_error_m": 0.116,
+        "lateral_error_m": 0.072
       },
-      "message": "parked after 61.4 s and 40.0 m",
-      "localization_error_m": 0.042,
-      "park_time_s": 23.1,
+      "message": "parked after 44.2 s and 30.4 m",
+      "localization_error_m": 0.06,
+      "park_time_s": 21.4,
       "decision_times_s": [
-        2.341,
-        1.946,
-        2.486,
-        4.425
+        2.338,
+        2.767,
+        3.05,
+        1.183
       ],
-      "wall_s": 40.2
+      "wall_s": 30.9
     },
     {
       "seed": 6072,
       "free_bays": 13,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 52.4,
-      "distance_m": 38.0,
+      "time_s": 83.7,
+      "distance_m": 61.8,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "A11",
+        "bay": "A13",
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.9,
-        "center_error_m": 0.187,
-        "along_error_m": 0.154,
-        "lateral_error_m": 0.106
+        "axis_error_deg": 11.7,
+        "center_error_m": 0.086,
+        "along_error_m": 0.058,
+        "lateral_error_m": 0.064
       },
-      "message": "parked after 52.4 s and 38.0 m",
-      "localization_error_m": 0.078,
-      "park_time_s": 21.2,
+      "message": "parked after 83.7 s and 61.8 m",
+      "localization_error_m": 0.035,
+      "park_time_s": 20.1,
       "decision_times_s": [
-        1.154,
-        1.327,
-        3.789,
-        2.728,
-        4.503
+        1.481,
+        1.864,
+        3.681,
+        3.226,
+        2.193,
+        4.166,
+        2.415,
+        3.903,
+        3.907,
+        1.109
       ],
-      "wall_s": 37.7
+      "wall_s": 68.4
     },
     {
       "seed": 6073,
@@ -2279,10 +2255,10 @@
       "localization_error_m": 0.052,
       "park_time_s": 10.0,
       "decision_times_s": [
-        2.078,
-        28.303
+        2.218,
+        29.014
       ],
-      "wall_s": 38.3
+      "wall_s": 39.0
     },
     {
       "seed": 6074,
@@ -2307,52 +2283,51 @@
       "localization_error_m": 0.021,
       "park_time_s": 8.9,
       "decision_times_s": [
-        1.629,
-        1.792,
-        2.48,
-        4.448,
-        1.908,
-        0.969
+        1.636,
+        1.825,
+        3.903,
+        4.788,
+        2.03,
+        1.025
       ],
-      "wall_s": 37.1
+      "wall_s": 40.5
     },
     {
       "seed": 6075,
       "free_bays": 22,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 87.7,
-      "distance_m": 67.6,
+      "time_s": 88.7,
+      "distance_m": 68.4,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P22",
-        "bay_kind": "perpendicular",
+        "bay": "A33",
+        "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
         "axis_error_deg": 0.9,
-        "center_error_m": 0.211,
-        "along_error_m": 0.058,
-        "lateral_error_m": 0.203
+        "center_error_m": 0.136,
+        "along_error_m": 0.081,
+        "lateral_error_m": 0.109
       },
-      "message": "parked after 87.7 s and 67.6 m",
-      "localization_error_m": 0.225,
-      "park_time_s": 22.3,
+      "message": "parked after 88.7 s and 68.4 m",
+      "localization_error_m": 0.147,
+      "park_time_s": 17.7,
       "decision_times_s": [
-        2.295,
-        2.028,
-        1.807,
-        2.176,
-        2.396,
-        2.56,
-        2.523,
-        2.818,
-        3.05,
-        4.911,
-        3.261,
-        1.758
+        2.313,
+        2.068,
+        1.732,
+        2.139,
+        2.612,
+        2.632,
+        3.067,
+        3.294,
+        3.554,
+        3.478,
+        16.861
       ],
-      "wall_s": 74.1
+      "wall_s": 87.5
     },
     {
       "seed": 6076,
@@ -2377,19 +2352,19 @@
       "localization_error_m": 0.007,
       "park_time_s": 8.8,
       "decision_times_s": [
-        2.037,
-        2.457,
-        1.113
+        2.084,
+        2.501,
+        1.197
       ],
-      "wall_s": 25.0
+      "wall_s": 26.8
     },
     {
       "seed": 6077,
       "free_bays": 22,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 64.2,
-      "distance_m": 48.9,
+      "time_s": 96.9,
+      "distance_m": 72.5,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -2397,25 +2372,28 @@
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 4.1,
-        "center_error_m": 0.126,
-        "along_error_m": 0.033,
-        "lateral_error_m": 0.121
+        "axis_error_deg": 4.6,
+        "center_error_m": 0.084,
+        "along_error_m": 0.047,
+        "lateral_error_m": 0.069
       },
-      "message": "parked after 64.2 s and 48.9 m",
-      "localization_error_m": 0.103,
-      "park_time_s": 10.2,
+      "message": "parked after 96.9 s and 72.5 m",
+      "localization_error_m": 0.007,
+      "park_time_s": 17.1,
       "decision_times_s": [
-        1.856,
-        5.391,
-        2.962,
-        2.392,
-        4.393,
-        5.268,
-        5.454,
-        2.497
+        1.94,
+        5.986,
+        2.812,
+        2.339,
+        2.68,
+        2.915,
+        2.959,
+        3.263,
+        3.19,
+        3.164,
+        25.45
       ],
-      "wall_s": 58.2
+      "wall_s": 104.3
     },
     {
       "seed": 6078,
@@ -2440,43 +2418,42 @@
       "localization_error_m": 0.036,
       "park_time_s": 8.5,
       "decision_times_s": [
-        1.464,
-        0.686
+        1.607,
+        0.659
       ],
-      "wall_s": 8.6
+      "wall_s": 9.0
     },
     {
       "seed": 6079,
       "free_bays": 19,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 60.4,
-      "distance_m": 45.8,
+      "time_s": 40.6,
+      "distance_m": 28.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "A02",
+        "bay": "A08",
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 4.7,
-        "center_error_m": 0.287,
-        "along_error_m": 0.25,
-        "lateral_error_m": 0.14
+        "axis_error_deg": 1.3,
+        "center_error_m": 0.147,
+        "along_error_m": 0.136,
+        "lateral_error_m": 0.056
       },
-      "message": "parked after 60.4 s and 45.8 m",
-      "localization_error_m": 0.118,
-      "park_time_s": 30.2,
+      "message": "parked after 40.6 s and 28.3 m",
+      "localization_error_m": 0.133,
+      "park_time_s": 8.6,
       "decision_times_s": [
-        1.056,
-        5.977,
-        5.224,
-        3.122,
-        2.806,
-        2.89,
-        1.227
+        1.154,
+        5.963,
+        3.096,
+        2.523,
+        2.906,
+        1.056
       ],
-      "wall_s": 51.2
+      "wall_s": 35.4
     },
     {
       "seed": 6080,
@@ -2501,17 +2478,17 @@
       "localization_error_m": 0.062,
       "park_time_s": 8.7,
       "decision_times_s": [
-        3.005,
-        3.639,
-        4.07,
-        6.218,
-        4.309,
-        8.004,
-        4.784,
-        2.831,
-        1.82
+        2.79,
+        3.768,
+        4.064,
+        6.385,
+        4.872,
+        10.451,
+        6.381,
+        2.839,
+        1.727
       ],
-      "wall_s": 73.4
+      "wall_s": 79.9
     },
     {
       "seed": 6081,
@@ -2536,9 +2513,9 @@
       "localization_error_m": 0.039,
       "park_time_s": 13.8,
       "decision_times_s": [
-        2.457
+        4.012
       ],
-      "wall_s": 6.6
+      "wall_s": 11.2
     },
     {
       "seed": 6082,
@@ -2563,19 +2540,19 @@
       "localization_error_m": 0.017,
       "park_time_s": 20.3,
       "decision_times_s": [
-        2.19,
-        1.143,
-        23.068
+        3.91,
+        1.977,
+        23.631
       ],
-      "wall_s": 39.7
+      "wall_s": 45.4
     },
     {
       "seed": 6083,
       "free_bays": 13,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 68.6,
-      "distance_m": 52.4,
+      "time_s": 78.6,
+      "distance_m": 57.8,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -2583,25 +2560,26 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.5,
-        "center_error_m": 0.093,
-        "along_error_m": 0.092,
-        "lateral_error_m": 0.014
+        "axis_error_deg": 0.9,
+        "center_error_m": 0.256,
+        "along_error_m": 0.136,
+        "lateral_error_m": 0.217
       },
-      "message": "parked after 68.6 s and 52.4 m",
-      "localization_error_m": 0.113,
-      "park_time_s": 16.8,
+      "message": "parked after 78.6 s and 57.8 m",
+      "localization_error_m": 0.099,
+      "park_time_s": 8.6,
       "decision_times_s": [
-        1.446,
-        1.472,
-        2.167,
-        2.544,
-        3.709,
-        3.588,
-        4.808,
-        4.597
+        2.489,
+        2.396,
+        2.29,
+        2.581,
+        3.643,
+        3.738,
+        5.688,
+        3.808,
+        2.266
       ],
-      "wall_s": 55.7
+      "wall_s": 69.2
     },
     {
       "seed": 6084,
@@ -2626,15 +2604,15 @@
       "localization_error_m": 0.116,
       "park_time_s": 8.8,
       "decision_times_s": [
-        1.062,
-        1.67,
-        1.842,
-        1.66,
-        3.661,
-        3.916,
-        1.44
+        1.154,
+        1.85,
+        1.823,
+        3.699,
+        3.422,
+        4.568,
+        1.312
       ],
-      "wall_s": 34.3
+      "wall_s": 37.2
     },
     {
       "seed": 6085,
@@ -2659,11 +2637,11 @@
       "localization_error_m": 0.024,
       "park_time_s": 16.5,
       "decision_times_s": [
-        1.358,
-        1.978,
-        0.623
+        1.376,
+        2.517,
+        1.076
       ],
-      "wall_s": 15.1
+      "wall_s": 20.8
     },
     {
       "seed": 6086,
@@ -2688,10 +2666,10 @@
       "localization_error_m": 0.061,
       "park_time_s": 24.8,
       "decision_times_s": [
-        1.62,
-        19.365
+        2.658,
+        23.801
       ],
-      "wall_s": 34.5
+      "wall_s": 41.4
     },
     {
       "seed": 6087,
@@ -2716,11 +2694,11 @@
       "localization_error_m": 0.059,
       "park_time_s": 20.1,
       "decision_times_s": [
-        1.58,
-        2.84,
-        20.969
+        2.005,
+        2.969,
+        25.858
       ],
-      "wall_s": 41.7
+      "wall_s": 48.5
     },
     {
       "seed": 6088,
@@ -2745,10 +2723,10 @@
       "localization_error_m": 0.051,
       "park_time_s": 23.3,
       "decision_times_s": [
-        0.975,
-        2.406
+        1.574,
+        2.459
       ],
-      "wall_s": 15.6
+      "wall_s": 17.9
     },
     {
       "seed": 6089,
@@ -2773,39 +2751,42 @@
       "localization_error_m": 0.07,
       "park_time_s": 18.1,
       "decision_times_s": [
-        2.268,
-        22.647
+        2.257,
+        28.431
       ],
-      "wall_s": 36.7
+      "wall_s": 43.1
     },
     {
       "seed": 6090,
       "free_bays": 14,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 37.1,
-      "distance_m": 23.4,
+      "time_s": 56.3,
+      "distance_m": 37.5,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P18",
+        "bay": "P14",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.7,
-        "center_error_m": 0.133,
-        "along_error_m": 0.052,
-        "lateral_error_m": 0.122
+        "axis_error_deg": 1.3,
+        "center_error_m": 0.16,
+        "along_error_m": 0.011,
+        "lateral_error_m": 0.16
       },
-      "message": "parked after 37.1 s and 23.4 m",
-      "localization_error_m": 0.045,
-      "park_time_s": 17.2,
+      "message": "parked after 56.3 s and 37.5 m",
+      "localization_error_m": 0.103,
+      "park_time_s": 12.9,
       "decision_times_s": [
-        3.69,
-        2.405,
-        27.657
+        3.977,
+        1.909,
+        1.881,
+        4.44,
+        3.086,
+        1.224
       ],
-      "wall_s": 51.2
+      "wall_s": 43.7
     },
     {
       "seed": 6091,
@@ -2830,11 +2811,11 @@
       "localization_error_m": 0.023,
       "park_time_s": 12.6,
       "decision_times_s": [
-        3.177,
-        7.301,
-        0.524
+        2.943,
+        7.849,
+        0.908
       ],
-      "wall_s": 23.3
+      "wall_s": 25.8
     },
     {
       "seed": 6092,
@@ -2859,53 +2840,50 @@
       "localization_error_m": 0.034,
       "park_time_s": 14.3,
       "decision_times_s": [
-        1.735,
-        0.854
+        1.974,
+        1.058
       ],
-      "wall_s": 11.6
+      "wall_s": 12.0
     },
     {
       "seed": 6093,
       "free_bays": 17,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 142.6,
-      "distance_m": 106.6,
+      "time_s": 120.9,
+      "distance_m": 91.6,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
         "bay": "P03",
         "bay_kind": "parallel",
         "bay_was_free": true,
-        "overlap": 0.957,
-        "axis_error_deg": 0.7,
-        "center_error_m": 0.931,
-        "along_error_m": 0.903,
-        "lateral_error_m": 0.227
+        "overlap": 0.9,
+        "axis_error_deg": 1.0,
+        "center_error_m": 0.941,
+        "along_error_m": 0.875,
+        "lateral_error_m": 0.344
       },
-      "message": "parked after 142.6 s and 106.6 m",
-      "localization_error_m": 0.29,
-      "park_time_s": 20.2,
+      "message": "parked after 120.9 s and 91.6 m",
+      "localization_error_m": 0.204,
+      "park_time_s": 21.7,
       "decision_times_s": [
-        1.246,
-        3.267,
-        1.376,
-        1.265,
-        1.415,
-        2.451,
-        2.039,
-        2.106,
-        5.684,
-        4.15,
-        4.298,
-        2.955,
-        3.5,
-        4.785,
-        4.78,
-        4.486,
-        1.72
+        1.261,
+        1.575,
+        1.556,
+        2.049,
+        2.636,
+        2.946,
+        5.261,
+        3.855,
+        3.861,
+        4.473,
+        4.538,
+        4.625,
+        5.632,
+        2.524
       ],
-      "wall_s": 107.0
+      "wall_s": 107.1
     },
     {
       "seed": 6094,
@@ -2930,11 +2908,11 @@
       "localization_error_m": 0.024,
       "park_time_s": 17.3,
       "decision_times_s": [
-        2.0,
-        2.927,
-        13.506
+        2.048,
+        3.106,
+        23.928
       ],
-      "wall_s": 30.6
+      "wall_s": 46.1
     },
     {
       "seed": 6095,
@@ -2959,9 +2937,9 @@
       "localization_error_m": 0.072,
       "park_time_s": 22.3,
       "decision_times_s": [
-        19.985
+        20.041
       ],
-      "wall_s": 30.5
+      "wall_s": 31.8
     },
     {
       "seed": 6096,
@@ -2986,10 +2964,10 @@
       "localization_error_m": 0.06,
       "park_time_s": 8.7,
       "decision_times_s": [
-        1.436,
-        2.554
+        1.45,
+        2.618
       ],
-      "wall_s": 15.9
+      "wall_s": 16.2
     },
     {
       "seed": 6097,
@@ -3014,10 +2992,10 @@
       "localization_error_m": 0.039,
       "park_time_s": 21.7,
       "decision_times_s": [
-        2.299,
-        19.191
+        4.001,
+        21.117
       ],
-      "wall_s": 31.4
+      "wall_s": 39.4
     },
     {
       "seed": 6098,
@@ -3042,18 +3020,18 @@
       "localization_error_m": 0.155,
       "park_time_s": 15.2,
       "decision_times_s": [
-        1.727,
-        2.215,
-        2.686,
-        3.556,
-        2.622,
-        2.953,
-        2.859,
-        3.199,
-        3.77,
-        4.471
+        1.631,
+        2.176,
+        2.528,
+        3.57,
+        2.897,
+        3.188,
+        3.044,
+        3.279,
+        3.419,
+        3.809
       ],
-      "wall_s": 69.7
+      "wall_s": 69.4
     },
     {
       "seed": 6099,
@@ -3078,10 +3056,10 @@
       "localization_error_m": 0.088,
       "park_time_s": 35.9,
       "decision_times_s": [
-        4.824,
-        39.028
+        5.112,
+        39.301
       ],
-      "wall_s": 64.5
+      "wall_s": 66.9
     },
     {
       "seed": 6100,
@@ -3106,10 +3084,10 @@
       "localization_error_m": 0.036,
       "park_time_s": 22.2,
       "decision_times_s": [
-        0.915,
-        25.833
+        1.483,
+        27.936
       ],
-      "wall_s": 36.3
+      "wall_s": 44.7
     },
     {
       "seed": 6101,
@@ -3134,10 +3112,10 @@
       "localization_error_m": 0.063,
       "park_time_s": 16.8,
       "decision_times_s": [
-        1.376,
-        0.51
+        1.397,
+        0.791
       ],
-      "wall_s": 11.8
+      "wall_s": 13.6
     },
     {
       "seed": 6102,
@@ -3162,20 +3140,20 @@
       "localization_error_m": 0.099,
       "park_time_s": 17.1,
       "decision_times_s": [
-        0.786,
-        0.919,
-        0.889,
-        0.534
+        1.331,
+        1.591,
+        1.421,
+        0.933
       ],
-      "wall_s": 16.1
+      "wall_s": 26.0
     },
     {
       "seed": 6103,
       "free_bays": 9,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 110.7,
-      "distance_m": 85.9,
+      "time_s": 88.0,
+      "distance_m": 65.3,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -3183,31 +3161,27 @@
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.5,
-        "center_error_m": 0.053,
-        "along_error_m": 0.032,
-        "lateral_error_m": 0.042
+        "axis_error_deg": 0.3,
+        "center_error_m": 0.062,
+        "along_error_m": 0.062,
+        "lateral_error_m": 0.002
       },
-      "message": "parked after 110.7 s and 85.9 m",
-      "localization_error_m": 0.642,
-      "park_time_s": 19.9,
+      "message": "parked after 88.0 s and 65.3 m",
+      "localization_error_m": 0.471,
+      "park_time_s": 17.0,
       "decision_times_s": [
-        4.168,
-        2.862,
-        1.145,
-        1.173,
-        29.291,
-        10.347,
-        6.574,
-        5.669,
-        3.972,
-        5.631,
-        7.867,
-        4.788,
-        3.589,
-        1.455
+        7.125,
+        3.173,
+        2.68,
+        3.017,
+        8.461,
+        2.863,
+        4.552,
+        4.172,
+        4.211,
+        4.133
       ],
-      "wall_s": 136.5
+      "wall_s": 90.9
     },
     {
       "seed": 6104,
@@ -3232,10 +3206,10 @@
       "localization_error_m": 0.081,
       "park_time_s": 16.9,
       "decision_times_s": [
-        2.916,
-        1.04
+        2.766,
+        1.052
       ],
-      "wall_s": 16.6
+      "wall_s": 17.4
     },
     {
       "seed": 6105,
@@ -3260,18 +3234,18 @@
       "localization_error_m": 0.093,
       "park_time_s": 14.2,
       "decision_times_s": [
-        1.903,
-        6.606
+        1.764,
+        9.108
       ],
-      "wall_s": 30.7
+      "wall_s": 35.7
     },
     {
       "seed": 6106,
       "free_bays": 24,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 71.3,
-      "distance_m": 51.2,
+      "time_s": 80.4,
+      "distance_m": 55.2,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -3279,54 +3253,54 @@
         "bay_kind": "parallel",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.8,
-        "center_error_m": 0.241,
-        "along_error_m": 0.173,
-        "lateral_error_m": 0.167
+        "axis_error_deg": 1.1,
+        "center_error_m": 0.291,
+        "along_error_m": 0.251,
+        "lateral_error_m": 0.148
       },
-      "message": "parked after 71.3 s and 51.2 m",
-      "localization_error_m": 0.037,
-      "park_time_s": 25.7,
+      "message": "parked after 80.4 s and 55.2 m",
+      "localization_error_m": 0.123,
+      "park_time_s": 19.2,
       "decision_times_s": [
-        0.85,
-        0.859,
-        1.176,
-        1.793,
-        2.1,
-        3.754,
-        10.31
+        1.597,
+        1.404,
+        1.415,
+        2.406,
+        2.371,
+        3.121,
+        2.647,
+        6.397
       ],
-      "wall_s": 48.6
+      "wall_s": 60.6
     },
     {
       "seed": 6107,
       "free_bays": 9,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 51.0,
-      "distance_m": 34.5,
+      "time_s": 26.7,
+      "distance_m": 16.9,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P13",
+        "bay": "P08",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.9,
-        "center_error_m": 0.081,
-        "along_error_m": 0.067,
-        "lateral_error_m": 0.045
+        "axis_error_deg": 0.7,
+        "center_error_m": 0.224,
+        "along_error_m": 0.126,
+        "lateral_error_m": 0.185
       },
-      "message": "parked after 51.0 s and 34.5 m",
-      "localization_error_m": 0.053,
-      "park_time_s": 28.2,
+      "message": "parked after 26.7 s and 16.9 m",
+      "localization_error_m": 0.024,
+      "park_time_s": 8.3,
       "decision_times_s": [
-        4.382,
-        2.21,
-        19.096,
-        17.84
+        4.55,
+        3.161,
+        30.499
       ],
-      "wall_s": 61.6
+      "wall_s": 51.8
     },
     {
       "seed": 6108,
@@ -3351,44 +3325,44 @@
       "localization_error_m": 0.039,
       "park_time_s": 13.1,
       "decision_times_s": [
-        1.343,
-        2.042,
-        0.74
+        1.747,
+        2.118,
+        1.133
       ],
-      "wall_s": 17.3
+      "wall_s": 21.0
     },
     {
       "seed": 6109,
       "free_bays": 9,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 63.6,
-      "distance_m": 45.7,
+      "time_s": 72.1,
+      "distance_m": 52.6,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P04",
+        "bay": "P03",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 1.3,
-        "center_error_m": 0.018,
-        "along_error_m": 0.003,
-        "lateral_error_m": 0.018
+        "axis_error_deg": 0.1,
+        "center_error_m": 0.047,
+        "along_error_m": 0.043,
+        "lateral_error_m": 0.021
       },
-      "message": "parked after 63.6 s and 45.7 m",
-      "localization_error_m": 0.183,
-      "park_time_s": 14.8,
+      "message": "parked after 72.1 s and 52.6 m",
+      "localization_error_m": 0.197,
+      "park_time_s": 26.3,
       "decision_times_s": [
-        1.252,
-        3.74,
-        2.534,
-        1.715,
-        2.122,
-        3.172,
-        1.041
+        1.925,
+        3.706,
+        2.759,
+        2.898,
+        3.062,
+        2.796,
+        1.393
       ],
-      "wall_s": 40.2
+      "wall_s": 53.1
     },
     {
       "seed": 6110,
@@ -3413,99 +3387,94 @@
       "localization_error_m": 0.005,
       "park_time_s": 12.4,
       "decision_times_s": [
-        1.219,
-        0.575
+        2.121,
+        0.948
       ],
-      "wall_s": 8.2
+      "wall_s": 13.0
     },
     {
       "seed": 6111,
       "free_bays": 24,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 192.8,
-      "distance_m": 146.6,
+      "time_s": 144.2,
+      "distance_m": 109.0,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P31",
+        "bay": "P30",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
         "axis_error_deg": 0.2,
-        "center_error_m": 0.065,
-        "along_error_m": 0.056,
-        "lateral_error_m": 0.032
+        "center_error_m": 0.04,
+        "along_error_m": 0.035,
+        "lateral_error_m": 0.02
       },
-      "message": "parked after 192.8 s and 146.6 m",
-      "localization_error_m": 0.049,
-      "park_time_s": 22.6,
+      "message": "parked after 144.2 s and 109.0 m",
+      "localization_error_m": 0.043,
+      "park_time_s": 26.0,
       "decision_times_s": [
-        2.09,
-        1.66,
-        3.739,
-        1.749,
-        2.234,
-        2.453,
-        6.963,
-        3.376,
-        4.043,
-        5.166,
-        3.589,
-        3.615,
-        4.033,
-        4.096,
-        3.513,
-        2.926,
-        2.541,
-        4.398,
-        2.04,
-        1.552
+        3.531,
+        1.71,
+        3.858,
+        4.036,
+        3.978,
+        4.39,
+        3.31,
+        3.171,
+        4.028,
+        3.272,
+        5.052,
+        3.458,
+        3.063,
+        3.613,
+        1.729
       ],
-      "wall_s": 149.9
+      "wall_s": 123.8
     },
     {
       "seed": 6112,
       "free_bays": 8,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 66.7,
-      "distance_m": 50.8,
+      "time_s": 73.3,
+      "distance_m": 54.9,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
-        "bay": "P10",
+        "bay": "P08",
         "bay_kind": "perpendicular",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 0.6,
-        "center_error_m": 0.184,
-        "along_error_m": 0.083,
-        "lateral_error_m": 0.164
+        "axis_error_deg": 1.7,
+        "center_error_m": 0.081,
+        "along_error_m": 0.081,
+        "lateral_error_m": 0.009
       },
-      "message": "parked after 66.7 s and 50.8 m",
-      "localization_error_m": 0.077,
-      "park_time_s": 10.9,
+      "message": "parked after 73.3 s and 54.9 m",
+      "localization_error_m": 0.033,
+      "park_time_s": 16.7,
       "decision_times_s": [
-        1.067,
-        1.658,
-        1.602,
-        1.49,
-        1.561,
-        1.945,
-        2.01,
-        3.117,
-        1.769
+        1.668,
+        2.651,
+        2.442,
+        2.686,
+        2.211,
+        3.217,
+        4.132,
+        3.667,
+        30.108
       ],
-      "wall_s": 40.6
+      "wall_s": 88.2
     },
     {
       "seed": 6113,
       "free_bays": 24,
       "outcome": "PARKED",
       "success": true,
-      "time_s": 37.9,
-      "distance_m": 26.5,
+      "time_s": 33.1,
+      "distance_m": 23.8,
       "collisions": 0,
       "evaluation": {
         "in_bay": true,
@@ -3513,20 +3482,20 @@
         "bay_kind": "angled",
         "bay_was_free": true,
         "overlap": 1.0,
-        "axis_error_deg": 2.2,
-        "center_error_m": 0.15,
-        "along_error_m": 0.148,
-        "lateral_error_m": 0.026
+        "axis_error_deg": 0.0,
+        "center_error_m": 0.17,
+        "along_error_m": 0.154,
+        "lateral_error_m": 0.072
       },
-      "message": "parked after 37.9 s and 26.5 m",
-      "localization_error_m": 0.022,
-      "park_time_s": 22.7,
+      "message": "parked after 33.1 s and 23.8 m",
+      "localization_error_m": 0.019,
+      "park_time_s": 17.9,
       "decision_times_s": [
-        1.098,
-        2.881,
-        27.063
+        1.614,
+        4.059,
+        30.79
       ],
-      "wall_s": 44.7
+      "wall_s": 53.1
     },
     {
       "seed": 6114,
@@ -3551,11 +3520,11 @@
       "localization_error_m": 0.022,
       "park_time_s": 8.4,
       "decision_times_s": [
-        4.267,
-        2.577,
-        29.031
+        4.234,
+        2.596,
+        28.605
       ],
-      "wall_s": 47.3
+      "wall_s": 48.3
     },
     {
       "seed": 6115,
@@ -3580,10 +3549,10 @@
       "localization_error_m": 0.017,
       "park_time_s": 21.0,
       "decision_times_s": [
-        1.484,
-        23.367
+        1.534,
+        22.306
       ],
-      "wall_s": 36.0
+      "wall_s": 34.2
     },
     {
       "seed": 6116,
@@ -3608,10 +3577,10 @@
       "localization_error_m": 0.009,
       "park_time_s": 8.8,
       "decision_times_s": [
-        1.437,
-        0.926
+        1.395,
+        0.993
       ],
-      "wall_s": 13.8
+      "wall_s": 14.9
     },
     {
       "seed": 6117,
@@ -3636,10 +3605,10 @@
       "localization_error_m": 0.022,
       "park_time_s": 13.8,
       "decision_times_s": [
-        1.31,
-        1.675
+        1.444,
+        1.667
       ],
-      "wall_s": 12.3
+      "wall_s": 13.4
     },
     {
       "seed": 6118,
@@ -3664,10 +3633,10 @@
       "localization_error_m": 0.028,
       "park_time_s": 15.0,
       "decision_times_s": [
-        4.397,
-        0.528
+        5.2,
+        0.754
       ],
-      "wall_s": 13.1
+      "wall_s": 14.6
     },
     {
       "seed": 6119,
@@ -3692,10 +3661,10 @@
       "localization_error_m": 0.008,
       "park_time_s": 20.6,
       "decision_times_s": [
-        3.019,
-        0.386
+        4.892,
+        0.627
       ],
-      "wall_s": 15.8
+      "wall_s": 19.8
     }
   ]
 }
