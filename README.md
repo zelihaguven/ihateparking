@@ -81,6 +81,17 @@ is run once, and nothing is tuned on it. Latest release check (dc49f04, merged i
 | Parallel-only lots 9000–9059 | 55/59 with a free bay | 0 | 0 | |
 | MetaDrive 3-D, 40 walled lots | 30/40, every lot with a gap between cars | 0 | 0 contacts | |
 
+**Against a simple rule**, on the same 100 lots: "take the first gap between two obstacles that the
+car fits in". Only the park decision differs; map, planner and safety checks are the same.
+
+| | Parked | Wrong parks | Stopped without parking | Collisions |
+|---|---|---|---|---|
+| ihateparking | **97** | **0** | 3 | 0 |
+| First gap that fits | 70 | 27 | 3 | 0 |
+
+In 24 of the 27 wrong parks the car stood across several free bays: to LiDAR they look like one big
+hole. How the rule was tuned: [docs/progress.md](docs/progress.md#against-a-simple-rule).
+
 Acceptance details: position error median 17 cm / 95th percentile 32 cm (target 25 / 45 cm),
 axis 1.7 / 7.0 deg (target 5 / 10 deg), worst bay overlap 82% (target ≥ 80% on every park),
 longest park manoeuvre 43 s. History and every earlier run: [docs/progress.md](docs/progress.md);
