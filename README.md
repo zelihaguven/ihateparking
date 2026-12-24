@@ -10,6 +10,13 @@
 > Earlier web lab: [ihateparking-zanntidj.manus.space](https://ihateparking-zanntidj.manus.space)
 > (see [Earlier stages](docs/earlier-stages.md)).
 
+### [Play: can you park better than my code?](https://zelihaguven.github.io/ihateparking/game/)
+
+[![A pink car bumps into parked cars, the player gives up, and the algorithm parks it](assets/game.gif)](https://zelihaguven.github.io/ihateparking/game/)
+
+I hate parking, so I taught a car to do it. Drive it yourself, or press "I give up" and the
+algorithm parks it from wherever you left it. How the game was made: [game/README.md](game/README.md).
+
 ![The car explores an unknown lot, checks a gap between two parked cars and parks in it](assets/mission_104.gif)
 
 *One mission in MetaDrive (seed 104), at 4x speed. Left: the lot as it is. Right: what the car

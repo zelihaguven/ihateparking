@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I hate parking</title>
+<meta name="claude:search" content="A top-down browser parking game. Drive a pink car round a busy car park and try to fit it into a free bay, or press a button and an autonomous parking algorithm takes over and parks it for you.">
+<meta name="description" content="Try to park. Or give up and let my algorithm do it for you.">
+<meta property="og:title" content="I hate parking. So I taught a car to do it.">
+<meta property="og:description" content="Try to park. Or give up and let my algorithm do it for you.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Car park seen from above"></canvas>
+
+<header id="hud">
+  <div class="sign" id="stats"><b id="lotname">Lot 1</b><span id="clock">0 s</span><span id="bumps">0 bumps</span></div>
+  <nav>
+    <button id="speed" hidden>4× speed</button>
+    <button id="sound" aria-pressed="true">Sound on</button>
+    <button id="next">New lot</button>
+    <button id="how">How it works</button>
+  </nav>
+</header>
+<p id="say" role="status"></p>
+
+<button id="help" class="big">I give up, park it for me</button>
+<div id="pads" aria-hidden="true">
+  <div><button data-k="left" tabindex="-1">◀</button><button data-k="right" tabindex="-1">▶</button></div>
+  <div><button data-k="down" tabindex="-1">Back</button><button data-k="up" tabindex="-1">Go</button></div>
+</div>
+
+<section id="card" class="sign">
+  <h1 id="title">I hate parking. So I taught a car to do it.</h1>
+  <p id="text">My boyfriend says I should brag, so: this car has never seen this car park. It finds a free space and parks by itself. Think you can do better?</p>
+  <table id="score" hidden><thead><tr><th></th><th>You</th><th>My code</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="main" class="big">Let me drive</button><button id="alt">Just watch it park</button></div>
+  <p id="keys">Arrow keys or WASD to drive, space to brake, P to give up.</p>
+</section>
+
+<dialog id="about">
+  <h2>How does it park?</h2>
+  <ul>
+    <li><b>It starts blind.</b> Dark areas are places it has not seen. It learns the car park with a simulated LiDAR while it drives.</li>
+    <li><b>It never sees the painted lines.</b> It works out where a space is from the parked cars and kerbs around it.</li>
+    <li><b>It checks before it parks.</b> No safe space means it stops and says so.</li>
+    <li><b>It plans like a driver.</b> Forwards, backwards, and as many turns as the gap needs.</li>
+  </ul>
+  <p>In my last test on 100 new car parks it parked correctly in 97, never in a wrong place, and hit nothing. In the other three it did not park. All in simulation, so please keep driving your real car yourself.</p>
+  <p>This page runs a JavaScript version of my Python code. One thing is easier here: the car always knows its exact position.</p>
+  <div class="row"><a class="big" href="https://github.com/zelihaguven/ihateparking">See the code on GitHub</a><button id="close">Back to the game</button></div>
+</dialog>
+
+<script src="lots.js"></script>
+<script src="stack.js"></script>
+<script src="detector.js"></script>
+<script src="brain.js"></script>
+<script src="worker.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
