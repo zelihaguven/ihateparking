@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>I hate parking</title>
-<meta name="claude:search" content="A 3D browser driving and parking game set in Istanbul at night. Drive a pink car through traffic over the Galata Bridge to Taksim, then find a space and park against the clock, or give up and watch an autonomous parking algorithm take over and park it.">
+<meta name="claude:search" content="A 3D browser driving and parking game set in Istanbul at night. Drive a pink car through traffic to Taksim, Beşiktaş or Kadıköy, then find a space and park against the clock, or give up and watch an autonomous parking algorithm take over and park it.">
 <meta name="description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
 <meta property="og:title" content="I hate parking, so I taught a car to do it">
 <meta property="og:description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
@@ -18,15 +18,18 @@
 <canvas id="view" aria-label="A pink car in Istanbul at night"></canvas>
 
 <div id="hud"><b id="clock">0</b><span id="clockword">seconds</span><b id="bumps">0</b><span id="bumpword">bumps</span></div>
-<nav><button id="speed">4x speed</button><button id="sound" aria-pressed="true">Sound on</button><button id="how">How it works</button></nav>
+<nav><button id="speed">4x speed</button><button id="mode">Use joystick</button><button id="sound" aria-pressed="true">Sound on</button><button id="how">How it works</button></nav>
 <p id="shout" aria-live="polite"></p>
 <div id="phone" role="status"><b>Everyone</b><span id="message"></span></div>
 <div id="count" role="timer"></div>
 <div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
 
-<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd>Drive to Taksim</button><button id="watch">Let my code park it</button></div>
+<div id="places" role="group" aria-label="Where to"></div>
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="watch">Let my code park it</button></div>
 <button id="help">I give up. You park it.</button>
 <div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
+
+<div id="stick" role="application" aria-label="Joystick: push up to go, down to back up, sideways to steer"><i></i></div>
 
 <section id="end">
   <div><b>You</b><p id="you"></p></div>
@@ -43,6 +46,7 @@
     <li><b>It plans like a driver.</b> Forwards, backwards, and as many turns as the gap needs.</li>
   </ul>
   <p>In my last test on 100 new car parks it parked correctly in 97, never in a wrong place, and hit nothing. In the other three it did not park. All in simulation, so please keep driving your real car yourself.</p>
+  <p>You get some help: the free spaces are marked for you, and you may park a little crooked. My code gets neither.</p>
   <p>This page runs a JavaScript version of my Python code. It parks, it does not drive in traffic. One thing is easier here: the car always knows its exact position.</p>
   <footer><a href="https://github.com/zelihaguven/ihateparking">See the code on GitHub</a><button id="close">Back to the game</button></footer>
 </dialog>

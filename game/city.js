@@ -1,4 +1,4 @@
-/* What you see: Istanbul at night, from Eminönü over the Galata Bridge to Taksim. No game rules here.
+/* What you see: Istanbul at night, on three ways to a parking space. No game rules here.
  * Game coordinates are (x, y) in metres; on screen that is x to the right and y away from the viewer. */
 import * as T from 'three';
 import { RoundedBoxGeometry as Rounded } from './lib/RoundedBoxGeometry.js';
@@ -7,15 +7,25 @@ const { PI, sin, cos, atan2, hypot, floor, abs, max, min } = Math;
 export const C = { sky: '#2b1c66', road: '#2f2658', paint: '#cfc3e6', pink: '#ff2f86', cyan: '#6ff5e4', cream: '#fff1c9', cars: ['#6a5c9c', '#574a86', '#8577b8', '#463b72', '#a79bd0'], taxi: '#7a6bb0' };
 export const PLAZA = { x: -400, y: -150 }, JUNCTION = -52;
 
-/* ---------- the route: a list of points every half metre ---------- */
-export const route = (() => {
-  const v = [[-440, -150], [-400, -150], [-340, -150], [-250, -150], [-205, -138], [-172, -98], [-140, -30], [-100, -2], [-70, 0], [-40, 0], [0, 0], [66, 0]].map(p => new T.Vector3(p[0], p[1], 0));
-  const curve = new T.CatmullRomCurve3(v, false, 'centripetal'), n = floor(curve.getLength() * 2), pts = curve.getSpacedPoints(n).map(p => ({ x: p.x, y: p.y })), step = curve.getLength() / n;
+/* ---------- the three routes. They all leave the same car park and end in the same kind of street ----------
+ * land: rectangles [x from, x to, y from, y to]; everything else is water. */
+const END = [[-70, 0], [-40, 0], [0, 0], [66, 0]], WEST = [-612, -352, -500, 200];
+export const PLACES = [
+  { name: 'Taksim', sign: 'TAKSİM', via: [[-440, -150], [-400, -150], [-340, -150], [-250, -150], [-205, -138], [-172, -98], [-140, -30], [-100, -2]], land: [WEST, [-252, 348, -350, 550]] },
+  { name: 'Beşiktaş', sign: 'BEŞİKTAŞ', via: [[-440, -150], [-400, -150], [-340, -150], [-295, -155], [-245, -143], [-200, -146], [-158, -128], [-130, -88], [-116, -40], [-97, -9]], land: [WEST, [-353, 348, -167, 550]] },
+  { name: 'Kadıköy', sign: 'KADIKÖY', via: [[-440, -150], [-400, -150], [-350, -150], [-312, -138], [-240, -90], [-153, -32], [-112, -7]], land: [[-612, -322, -500, 200], [-168, 348, -350, 550]] },
+];
+/* a route is a list of points every half metre */
+function trace(place) {
+  const v = [...place.via, ...END].map(p => new T.Vector3(p[0], p[1], 0));
+  const curve = new T.CatmullRomCurve3(v, false, 'centripetal'); curve.arcLengthDivisions = 2000; const n = floor(curve.getLength() * 2), pts = curve.getSpacedPoints(n).map(p => ({ x: p.x, y: p.y })), step = curve.getLength() / n;
   pts.forEach((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(n, i + 1)]; p.yaw = atan2(b.y - a.y, b.x - a.x); });
   const at = (s, d = 0) => { const f = max(0, min(n - 1.001, s / step)), i = floor(f), a = pts[i], b = pts[i + 1], t = f - i, yaw = a.yaw + (b.yaw - a.yaw) * t; return { x: a.x + (b.x - a.x) * t - sin(yaw) * d, y: a.y + (b.y - a.y) * t + cos(yaw) * d, yaw }; };
-  const find = (p, near) => { let best = 0, d = Infinity; const from = near === undefined ? 0 : max(0, floor(near / step) - 40), to = near === undefined ? n : min(n, floor(near / step) + 40); for (let i = from; i <= to; i++) { const e = hypot(pts[i].x - p.x, pts[i].y - p.y); if (e < d) { d = e; best = i; } } const q = pts[best]; return { s: best * step, d: -sin(q.yaw) * (p.x - q.x) + cos(q.yaw) * (p.y - q.y), yaw: q.yaw }; };
-  return { pts, step, length: n * step, at, find, sOf: x => { let k = 0; while (pts[k].x < x) k++; return k * step; } };
-})();
+  const find = (p, near) => { let best = 0, d = Infinity; const from = near === undefined ? 0 : max(0, floor(near / step) - 40), to = near === undefined ? n : min(n, floor(near / step) + 40); for (let i = from; i <= to; i++) { const e = hypot(pts[i].x - p.x, pts[i].y - p.y); if (e < d) { d = e; best = i; } } const q = pts[best], c = cos(q.yaw), k = sin(q.yaw), along = c * (p.x - q.x) + k * (p.y - q.y); return { s: best * step + max(-step, min(step, along)), d: -k * (p.x - q.x) + c * (p.y - q.y), yaw: q.yaw }; };
+  return { place, pts, step, length: n * step, at, find, sOf: x => { let k = 0; while (pts[k].x < x) k++; return k * step; }, wet: (x, y, edge = 0) => !place.land.some(l => x > l[0] + edge && x < l[1] - edge && y > l[2] + edge && y < l[3] - edge) };
+}
+export let route = trace(PLACES[0]);
+export const go = k => { route = trace(PLACES[k]); };
 /* how far from the middle of the road a car may go */
 export const roadHalf = s => { const x = s - 40; return x < 26 ? 10 : x < 42 ? 10 - (x - 26) / 16 * 4 : 6; };
 
@@ -60,20 +70,20 @@ export function city(scene) {
     const v = []; for (let s = from; s < to; s += dash ? dash * 2 : 2) { const e = min(to, s + (dash || 2)), p = route.at(s, a(s)), q = route.at(s, b(s)), r = route.at(e, b(e)), t = route.at(e, a(e)); v.push(p.x, h, -p.y, t.x, h, -t.y, r.x, h, -r.y, p.x, h, -p.y, r.x, h, -r.y, q.x, h, -q.y); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, typeof colour === 'string' ? new T.MeshLambertMaterial({ color: colour, side: T.DoubleSide }) : colour); m.receiveShadow = true; world.add(m);
   };
-  const sBridge = route.sOf(-352), sShore = route.sOf(-252), sJ = route.sOf(JUNCTION), sEnd = route.length, k = v => () => v, wide = i => s => i * roadHalf(s), stripe = paintMaterial.clone(); stripe.side = T.DoubleSide;
+  const kind = PLACES.indexOf(route.place), wet = route.wet, shore = (s, side) => [12, 28].some(d => { const p = route.at(s, side * d); return wet(p.x, p.y); }), sJ = route.sOf(JUNCTION), sEnd = route.length, k = v => () => v, wide = i => s => i * roadHalf(s), stripe = paintMaterial.clone(); stripe.side = T.DoubleSide;
   // ground: land on both shores, water between
   const land = new T.MeshLambertMaterial({ color: '#241c4a' }), waterM = new T.MeshLambertMaterial({ color: '#0f1a5c', emissive: '#0b1250', emissiveIntensity: 0.5 });
-  world.add(flat(1400, 1400, waterM, 0, 0, 0, -1.4), flat(260, 700, land, -482, -150, 0, -0.06), flat(600, 900, land, 48, 100, 0, -0.06));
-  for (let i = 0; i < 90; i++) { const x = -350 + rnd() * 96, y = -150 + (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 110); shine.push(box(1.5 + rnd() * 5, 0.02, 0.18, x, -1.36, -y, rnd() < 0.7 ? '#4a47a8' : '#a9669b')); }
+  world.add(flat(1400, 1400, waterM, 0, 0, 0, -1.4), ...route.place.land.map(([a, b, c, d]) => flat(b - a, d - c, land, (a + b) / 2, (c + d) / 2, 0, -0.06)));
+  for (let i = 0; i < 260; i++) { const x = -350 + rnd() * (kind === 1 ? 330 : 190), y = -150 + (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 130), near = route.find({ x, y }); if (!wet(x, y, -4) || abs(near.d) < 12) continue; shine.push(box(1.5 + rnd() * 5, 0.02, 0.18, x, -1.36, -y, rnd() < 0.7 ? '#4a47a8' : '#a9669b')); }
   ribbon(0, sEnd + 1, wide(1), wide(-1), C.road, 0.0); ribbon(42 + 26, sEnd, s => roadHalf(s), s => roadHalf(s) + 3.4, '#4a3f7a', 0.12); ribbon(42 + 26, sEnd, s => -roadHalf(s) - 3.4, s => -roadHalf(s), '#4a3f7a', 0.12);
   world.add(flat(66, 44, new T.MeshLambertMaterial({ color: C.road }), PLAZA.x - 6, PLAZA.y, 0, -0.01), flat(60, 700, new T.MeshLambertMaterial({ color: '#2b2351' }), 98, 0, 0, -0.01));
   ribbon(82, sJ - 8, k(0.12), k(0.24), stripe, 0.03); ribbon(82, sJ - 8, k(-0.24), k(-0.12), stripe, 0.03); for (const d of [3.1, -3.1]) ribbon(84, sJ - 10, k(d - 0.07), k(d + 0.07), stripe, 0.03, 3);
   world.add(flat(11, 170, new T.MeshLambertMaterial({ color: C.road }), JUNCTION + 6, 0, 0, 0.13)); // the cross street
   for (let i = 0; i < 9; i++) world.add(flat(2.6, 0.6, paintMaterial, JUNCTION - 5, -5.2 + i * 1.3, 0, 0.14), flat(2.6, 0.6, paintMaterial, JUNCTION + 16, -5.2 + i * 1.3, 0, 0.14));
-  world.add(words('TAKSİM', 9.5, 9, -14, 0, -PI / 2, 0.12));
+  world.add(words(route.place.sign, 9.5, 54 / route.place.sign.length, -14, 0, -PI / 2, 0.12));
 
-  // Galata Bridge: rail, lamps and the people who fish there day and night
-  for (let s = sBridge; s < sShore; s += 4) for (const d of [9.6, -9.6]) { const p = route.at(s + 2, d); solid.push(box(4, 0.12, 0.12, p.x, 1.15, -p.y, '#8f80c4'), box(0.12, 1.1, 0.12, p.x, 0.6, -p.y, '#8f80c4')); if (rnd() < 0.62) { const i = Math.sign(d), z = -(p.y - i * 0.55), x = p.x + rnd() * 2; solid.push(tube(0.2, 0.28, 0.95, x, 0.85, z, C.cars[floor(rnd() * 5)], 8), tint(moved(new T.SphereGeometry(0.19, 8, 6), x, 1.52, z), '#d8c6da'), tint(moved(new T.CylinderGeometry(0.025, 0.025, 3.4, 4), x, 2.2, z - i * 1.5, -i * 1.05), '#d8cdf0')); } }
+  // a rail wherever the road runs beside water, and the people who fish there day and night
+  for (let s = 82; s < sJ; s += 4) for (const d of [9.6, -9.6]) { if (!shore(s + 2, Math.sign(d))) continue; const p = route.at(s + 2, d); solid.push(tint(moved(new T.BoxGeometry(4.1, 0.12, 0.12), p.x, 1.15, -p.y, 0, p.yaw), '#8f80c4'), box(0.12, 1.1, 0.12, p.x, 0.6, -p.y, '#8f80c4')); if (kind < 2 && rnd() < 0.62) { const i = Math.sign(d), z = -(p.y - i * 0.55), x = p.x + rnd() * 2; solid.push(tube(0.2, 0.28, 0.95, x, 0.85, z, C.cars[floor(rnd() * 5)], 8), tint(moved(new T.SphereGeometry(0.19, 8, 6), x, 1.52, z), '#d8c6da'), tint(moved(new T.CylinderGeometry(0.025, 0.025, 3.4, 4), x, 2.2, z - i * 1.5, -i * 1.05), '#d8cdf0')); } }
   // lamps with a pool of light
   const pool = new T.MeshBasicMaterial({ map: softDot, color: '#b48cff', transparent: true, opacity: 0.34, depthWrite: false, blending: T.AdditiveBlending }), pools = [];
   for (let s = 72, i = 0; s < sEnd - 6; s += 17, i++) { const side = i % 2 ? 1 : -1, x = route.at(s).x; if (abs(x - JUNCTION - 6) < 10) continue; const h = side * (roadHalf(s) + 0.7), p = route.at(s, h), q = route.at(s, h - side * 2.2); pools.push(q); if (x > -8) continue; solid.push(tube(0.07, 0.11, 7, p.x, 3.5, -p.y, '#7d70ae', 8)); const arm = moved(new T.BoxGeometry(0.1, 0.1, 2.4), 0, 0, 0, 0, p.yaw); solid.push(tint(arm.translate((p.x + q.x) / 2, 7, -(p.y + q.y) / 2), '#7d70ae')); shine.push(tint(moved(new T.BoxGeometry(0.9, 0.12, 0.4), q.x, 6.9, -q.y, 0, p.yaw), '#ffe3f1')); }
@@ -82,7 +92,7 @@ export function city(scene) {
   // apartment blocks along the road
   const SIGNS = ['ÇAY', 'KEBAP', 'SİMİT', 'ECZANE', 'BÖREK', 'OTEL', 'KİTAP', 'KAHVE', 'DÖNER'], GLASS = ['#ffe9bd', '#ffd3e8', '#b8a8ff', '#ffe9bd'];
   const blocks = [];
-  for (const side of [1, -1]) for (let s = sShore + 12; s < sEnd - 3; ) { const w = 9, p = route.at(s, side * 14.2), clear = route.pts.every(q => hypot(q.x - p.x, q.y - p.y) > 13.2); if (clear && abs(p.x - JUNCTION - 6) > 10.5) { blocks.push({ ...p, side }); s += w + 0.15; } else s += 1; }
+  for (const side of [1, -1]) for (let s = 104; s < sEnd - 3; ) { const w = 9, p = route.at(s, side * 14.2), clear = !shore(s - 6, side) && !shore(s + 6, side) && route.pts.every(q => hypot(q.x - p.x, q.y - p.y) > 13.2); if (clear && abs(p.x - JUNCTION - 6) > 10.5) { blocks.push({ ...p, side }); s += w + 0.15; } else s += 1; }
   for (const side of [1, -1]) for (let i = 0; i < 14; i++) { blocks.push({ x: JUNCTION + 6 + 11, y: side * (24 + i * 9.1), yaw: -PI / 2, side: 1 }, { x: JUNCTION + 6 - 11, y: side * (24 + i * 9.1), yaw: PI / 2, side: 1 }); }
   for (let i = 0; i < 26; i++) blocks.push({ x: 128, y: -120 + i * 9.1, yaw: PI / 2, side: -1 });
   for (let v = 0; v < 6; v++) {
@@ -99,24 +109,37 @@ export function city(scene) {
 
   // Galata Tower
   const tower = (x, z) => { solid.push(tube(5, 5.6, 26, x, 13, z, '#7566ad', 28), tube(5.7, 5.2, 1.4, x, 26.6, z, '#8f80c4', 28), tube(4.4, 4.4, 4, x, 29, z, '#6a5c9c', 28), tube(0.05, 4.9, 9.5, x, 35.6, z, '#3d3269', 28)); shine.push(tube(5.75, 5.75, 0.22, x, 27.4, z, '#ff6fb0', 28)); for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI; shine.push(tint(moved(new T.BoxGeometry(0.9, 1.9, 0.3), x + 4.4 * sin(a), 29, z + 4.4 * cos(a), 0, a), C.cream)); if (i % 2) for (const y of [8, 15, 21]) shine.push(tint(moved(new T.BoxGeometry(0.6, 1.5, 0.3), x + (5.5 - y * 0.02) * sin(a), y, z + (5.5 - y * 0.02) * cos(a), 0, a), '#ffc9e2')); } };
-  tower(-168, 176);
+  if (kind === 0) tower(-168, 176);
+  // the white ferries
+  const ferry = (x, y, yaw) => { const add = (g, c, out = solid) => out.push(tint(moved(g, x, -1.4, -y, 0, yaw), c)); add(new T.BoxGeometry(30, 2.6, 7).translate(0, 1.3, 0), '#e8def8'); add(new T.BoxGeometry(36, 1.2, 5).translate(0, 2, 0), '#e8def8'); add(new T.BoxGeometry(25, 2.4, 6.4).translate(0, 3.9, 0), '#cfc3e6'); add(new T.BoxGeometry(16, 2.2, 5.4).translate(0, 6.2, 0), '#e8def8'); add(new T.CylinderGeometry(1, 1.2, 4, 12).translate(-1, 9, 0), '#c23a86'); for (let i = 0; i < 11; i++) add(new T.BoxGeometry(1.4, 0.9, 6.5).translate(-10.5 + i * 2.1, 4.1, 0), C.cream, shine); };
+  // Dolmabahçe: the long palace on the water and its clock tower
+  const palace = () => { const x = -272, z = 192, wall = '#cfc3e6'; solid.push(box(120, 1.4, 34, x, -0.6, z, '#5d4f94')); for (const [X, w, h] of [[0, 26, 15], [-32, 34, 10], [32, 34, 10]]) { solid.push(box(w, h, 13, x + X, h / 2, z, wall), box(w + 1, 0.7, 14, x + X, h, z, '#e8def8')); for (let i = 0; i < w / 3 - 1; i++) for (let f = 0; f * 4.4 + 4 < h; f++) shine.push(box(1.1, 2.4, 13.2, x + X - w / 2 + 2.6 + i * 3, 3 + f * 4.4, z, f % 2 ? '#ffd3e8' : C.cream)); } for (const X of [-54, 54]) solid.push(box(7, 13, 14, x + X * 0.97, 6.5, z, wall)); const c = -334; solid.push(box(7, 6, 7, c, 3, 176, wall), box(5.6, 6, 5.6, c, 9, 176, '#e8def8'), box(4.4, 6, 4.4, c, 15, 176, wall), box(3.4, 4, 3.4, c, 20, 176, '#e8def8'), tube(0.1, 1.8, 3, c, 23.5, 176, '#8577b8', 12), box(12, 1.4, 14, c, -0.6, 178, '#5d4f94')); for (const r of [0, PI / 2]) shine.push(tint(moved(new T.CylinderGeometry(1.25, 1.25, 4.5, 20).rotateX(PI / 2), c, 15.4, 176, 0, r), C.cream)); mosque(-172, 196, 0.8); solid.push(box(40, 1.4, 30, -172, -0.6, 196, '#5d4f94')); };
+  // the Bosphorus Bridge you drive over: two gates, two cables, and the lights on every hanger
+  const bridge = () => { const a = route.sOf(-306), b = route.sOf(-172), ends = [a, b], high = 38, sag = s => { const t = (s - a) / (b - a) * 2 - 1; return s < a || s > b ? max(1, high * (1 - (s < a ? a - s : s - b) / 34)) : 7 + (high - 7) * t * t; }; for (const s of ends) { const q = route.at(s); for (const d of [10.4, -10.4]) { const p = route.at(s, d); solid.push(tint(moved(new T.BoxGeometry(2, high + 2, 1.6), p.x, high / 2, -p.y, 0, p.yaw), '#8f80c4')); shine.push(tint(moved(new T.BoxGeometry(2.1, 0.5, 1.7), p.x, high + 1, -p.y, 0, p.yaw), '#ff9cc9')); } for (const y of [17, high - 2]) solid.push(tint(moved(new T.BoxGeometry(1.8, 2, 20), q.x, y, -q.y, 0, q.yaw), '#a79bd0')); } for (let s = a - 32; s < b + 32; s += 4) for (const d of [10.4, -10.4]) { const p = route.at(s, d), q = route.at(s + 4, d), h = sag(s), k = sag(s + 4), l = hypot(4, k - h); solid.push(tint(moved(new T.BoxGeometry(l + 0.1, 0.4, 0.4).rotateZ(atan2(k - h, 4)), (p.x + q.x) / 2, (h + k) / 2, -(p.y + q.y) / 2, 0, p.yaw), '#ff5aa5')); if (h > 2) shine.push(box(0.12, h - 1, 0.12, p.x, h / 2 + 0.5, -p.y, '#a34fd0')); } };
   // the mosque beside the bridge in Eminönü, seen across the water, and one on the far hill
   const mosque = (x, z, m) => { const add = (g, c) => solid.push(tint(moved(g.scale(m, m, m), x, 0, z), c)); const dome = (r, X, Y, Z) => new T.SphereGeometry(r, 24, 12, 0, 2 * PI, 0, PI / 2).translate(X, Y, Z); add(new T.BoxGeometry(26, 9, 22).translate(0, 4.5, 0), '#5d4f94'); add(new T.CylinderGeometry(8.4, 8.4, 3, 28).translate(0, 10.5, 0), '#6a5c9c'); add(dome(8.4, 0, 12, 0), '#8577b8'); for (const [X, Z] of [[9, 0], [-9, 0], [0, 8], [0, -8]]) add(dome(5, X, 9, Z), '#7566ad'); for (const X of [-16, 16]) { add(new T.CylinderGeometry(0.8, 1, 30, 12).translate(X, 15, 10), '#8f80c4'); add(new T.ConeGeometry(1.1, 5, 12).translate(X, 32.5, 10), '#463b72'); for (const Y of [19, 25]) { add(new T.CylinderGeometry(1.7, 1.2, 0.7, 12).translate(X, Y, 10), '#a79bd0'); shine.push(tint(moved(new T.CylinderGeometry(1.75, 1.75, 0.16, 12).translate(X, Y + 0.45, 10).scale(m, m, m), x, 0, z), C.cream)); } } for (let i = 0; i < 9; i++) shine.push(tint(moved(new T.BoxGeometry(1, 2.4, 0.3).translate(-10 + i * 2.5, 5, 11.1).scale(m, m, m), x, 0, z), C.cream)); };
-  mosque(-214, 262, 1.5); mosque(-196, 62, 1.25);
+  if (kind === 0) { mosque(-214, 262, 1.5); mosque(-196, 62, 1.25); } if (kind === 2) { mosque(-128, 92, 1.1); mosque(-150, -60, 1.2); }
+  if (kind === 1) palace(); if (kind === 2) bridge();
+  for (const [x, y, yaw] of [[[-318, -222, 0.5], [-300, -40, -0.4]], [[-236, -262, 0.3], [-120, -205, 0.1]], [[-210, -150, 0.7], [-285, -30, 0.5]]][kind]) ferry(x, y, yaw);
   // the Bosphorus Bridge, far away, all lights
-  for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 - 1, x = -20 + t * 120, z = 330 - t * 40; shine.push(box(1.1, 0.8, 0.8, x, 18, z, '#ff5aa5')); if (abs(t) < 0.62) shine.push(box(1.1, 0.8, 0.8, x, 20 + 34 * (t / 0.62) ** 2, z, '#ff9cc9')); }
-  for (const t of [-0.62, 0.62]) shine.push(box(2.4, 56, 2.4, -20 + t * 120, 27, 330 - t * 40, '#8d5ad0'));
+  if (kind < 2) for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 - 1, x = -20 + t * 120, z = 330 - t * 40; shine.push(box(1.1, 0.8, 0.8, x, 18, z, '#ff5aa5')); if (abs(t) < 0.62) shine.push(box(1.1, 0.8, 0.8, x, 20 + 34 * (t / 0.62) ** 2, z, '#ff9cc9')); }
+  if (kind < 2) for (const t of [-0.62, 0.62]) shine.push(box(2.4, 56, 2.4, -20 + t * 120, 27, 330 - t * 40, '#8d5ad0'));
   // sky: a warm band of city light over the rooftops
   const dome = canvas(8, 256, (q, w, h) => { const g = q.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e0830'); g.addColorStop(0.36, '#1d1250'); g.addColorStop(0.47, '#4a2784'); g.addColorStop(0.5, '#7a3592'); g.addColorStop(1, '#2b1c66'); q.fillStyle = g; q.fillRect(0, 0, w, h); });
   const sky = new T.Mesh(new T.SphereGeometry(700, 24, 24), new T.MeshBasicMaterial({ map: dome, side: T.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -1; sky.position.set(-150, 0, 0); world.add(sky);
   const stars = new T.InstancedMesh(new T.OctahedronGeometry(1.1), new T.MeshBasicMaterial({ color: '#d9ccff', fog: false, toneMapped: false }), 130); for (let i = 0; i < 130; i++) { const a = rnd() * 2 * PI, e = 0.16 + rnd() * 1.1, r = 660, z = 0.4 + rnd(); stars.setMatrixAt(i, new T.Matrix4().makeScale(z, z, z).setPosition(r * cos(e) * cos(a) - 150, r * sin(e), r * cos(e) * sin(a))); } stars.frustumCulled = false; world.add(stars);
   // the hills on both shores: roofs and a few lit windows
-  for (let i = 0; i < 150; i++) { const far = i % 3, x = -232 + rnd() * 190, z = 150 + (rnd() < 0.5 ? -1 : 1) * (34 + rnd() * 230), h = 9 + rnd() * 12 + far * 5; if (route.pts.some(p => hypot(p.x - x, -p.y - z) < 24) || hypot(x + 168, z - 176) < 16 || hypot(x + 214, z - 262) < 38 || hypot(x + 196, z - 62) < 34 || abs(x - JUNCTION) < 30) continue; const w = 8 + rnd() * 6; solid.push(box(w, h, w, x, h / 2, z, ['#3d3269', '#493c78', '#352b5e'][i % 3])); for (let k = 0; k < 5; k++) if (rnd() < 0.7) shine.push(box(0.2, 1.3, 1, x - w / 2 - 0.1, 3 + rnd() * (h - 5), z + (rnd() - 0.5) * (w - 2), k % 2 ? C.cream : '#ff9cc9')); }
-  // Taksim Square: the Republic Monument and the old tram
-  solid.push(tube(8, 8.4, 0.5, 84, 0.25, 0, '#5d4f94', 36), tube(4.6, 5, 0.6, 84, 0.8, 0, '#6a5c9c', 28)); for (const z of [-2.1, 2.1]) solid.push(box(3, 8, 1.3, 84, 5, z, '#a79bd0')); solid.push(box(3, 2, 5.5, 84, 9.6, 0, '#b9aee0'), box(3.4, 0.5, 6, 84, 10.8, 0, '#d8cdf0'), tint(moved(new T.TorusGeometry(1.45, 0.35, 8, 20, PI), 82.6, 7.2, 0, 0, PI / 2), '#d8cdf0')); for (const [x, z, h] of [[81.6, 0, 1.9], [81.9, 0.9, 1.7], [81.9, -0.9, 1.7], [82.2, 1.5, 1.6], [82.2, -1.5, 1.6]]) solid.push(tube(0.18, 0.34, h, x, 1.1 + h / 2, z, '#463b72', 8), tint(moved(new T.SphereGeometry(0.2, 8, 6), x, 1.25 + h, z), '#463b72'));
-  solid.push(box(2.5, 1.5, 8, 73, 1.1, -7.5, '#c23a86'), box(2.4, 1.1, 7.8, 73, 2.4, -7.5, '#e8def8'), box(2.7, 0.3, 8.4, 73, 3.1, -7.5, '#c23a86')); for (let i = 0; i < 6; i++) shine.push(box(2.46, 0.8, 0.95, 73, 2.4, -10.6 + i * 1.25, C.cream));
+  for (let i = 0; i < 150; i++) { const far = i % 3, x = -232 + rnd() * 190, z = 150 + (rnd() < 0.5 ? -1 : 1) * (34 + rnd() * 230), h = 9 + rnd() * 12 + far * 5; if (wet(x, -z, 8) || route.pts.some(p => hypot(p.x - x, -p.y - z) < 24) || (kind === 0 && (hypot(x + 168, z - 176) < 16 || hypot(x + 214, z - 262) < 38 || hypot(x + 196, z - 62) < 34)) || (kind === 2 && (hypot(x + 128, z - 92) < 30 || hypot(x + 150, z + 60) < 32)) || abs(x - JUNCTION) < 30) continue; const w = 8 + rnd() * 6; solid.push(box(w, h, w, x, h / 2, z, ['#3d3269', '#493c78', '#352b5e'][i % 3])); for (let k = 0; k < 5; k++) if (rnd() < 0.7) shine.push(box(0.2, 1.3, 1, x - w / 2 - 0.1, 3 + rnd() * (h - 5), z + (rnd() - 0.5) * (w - 2), k % 2 ? C.cream : '#ff9cc9')); }
+  // the square at the end: the Republic Monument and the old tram, the eagle, or the bull
+  solid.push(tube(8, 8.4, 0.5, 84, 0.25, 0, '#5d4f94', 36), tube(4.6, 5, 0.6, 84, 0.8, 0, '#6a5c9c', 28)); const bronze = (g, x, y, z, rx = 0, ry = 0, rz = 0, c = '#a79bd0') => solid.push(tint(moved(g, 84 + x, y, z, rx, ry, rz), c)), ball = (a, b, c) => new T.SphereGeometry(1, 16, 12).scale(a, b, c);
+  if (kind === 0) {
+    for (const z of [-2.1, 2.1]) solid.push(box(3, 8, 1.3, 84, 5, z, '#a79bd0')); solid.push(box(3, 2, 5.5, 84, 9.6, 0, '#b9aee0'), box(3.4, 0.5, 6, 84, 10.8, 0, '#d8cdf0'), tint(moved(new T.TorusGeometry(1.45, 0.35, 8, 20, PI), 82.6, 7.2, 0, 0, PI / 2), '#d8cdf0')); for (const [x, z, h] of [[81.6, 0, 1.9], [81.9, 0.9, 1.7], [81.9, -0.9, 1.7], [82.2, 1.5, 1.6], [82.2, -1.5, 1.6]]) solid.push(tube(0.18, 0.34, h, x, 1.1 + h / 2, z, '#463b72', 8), tint(moved(new T.SphereGeometry(0.2, 8, 6), x, 1.25 + h, z), '#463b72'));
+    solid.push(box(2.5, 1.5, 8, 73, 1.1, -7.5, '#c23a86'), box(2.4, 1.1, 7.8, 73, 2.4, -7.5, '#e8def8'), box(2.7, 0.3, 8.4, 73, 3.1, -7.5, '#c23a86')); for (let i = 0; i < 6; i++) shine.push(box(2.46, 0.8, 0.95, 73, 2.4, -10.6 + i * 1.25, C.cream));
+  } else solid.push(box(4, 3, 6.4, 84, 2.4, 0, '#6a5c9c'), box(4.5, 0.4, 6.9, 84, 4, 0, '#8f80c4'));
+  if (kind === 1) { bronze(ball(0.9, 1.9, 1), 0, 6.4, 0); bronze(ball(0.62, 0.7, 0.6), -0.35, 8.6, 0, 0, 0, 0, '#e8def8'); bronze(new T.ConeGeometry(0.24, 0.8, 8), -1.15, 8.5, 0, 0, 0, PI / 2 + 0.3, '#ffe9bd'); for (const i of [1, -1]) { bronze(new T.BoxGeometry(0.35, 1.7, 3.4), 0.2, 7.9, i * 2.1, -i * 0.5); bronze(new T.BoxGeometry(0.3, 1.3, 2.6), 0.3, 9.4, i * 4.5, -i * 0.75, 0, 0, '#8577b8'); bronze(new T.BoxGeometry(0.4, 1, 0.4), 0, 4.7, i * 0.45, 0, 0, 0, '#ffe9bd'); } }
+  if (kind === 2) { bronze(ball(1.1, 1.15, 2.4), 0, 6.5, 0.3); bronze(ball(1.05, 1.3, 1.1), 0, 7, -1.5); bronze(ball(0.62, 0.7, 0.9), -0.2, 6.5, -2.9, 0.5); for (const i of [1, -1]) { bronze(new T.ConeGeometry(0.16, 1.2, 8), i * 0.75 - 0.2, 7.3, -3.1, -0.3, 0, -i * 0.7, C.cream); for (const z of [-1.5, 1.7]) bronze(new T.CylinderGeometry(0.3, 0.2, 2, 8), i * 0.6, 5.1, z); } bronze(new T.CylinderGeometry(0.07, 0.07, 2, 6), 0, 6.6, 2.9, 0.5); }
   // cats own the pavement
-  for (let i = 0; i < 16; i++) { const s = sShore + 20 + rnd() * (sEnd - sShore - 30), p = route.at(s, (i % 2 ? 1 : -1) * 7.6), a = rnd() * 6, col = ['#e8def8', '#1a1235', '#a79bd0'][i % 3], g = [moved(new T.SphereGeometry(0.22, 10, 8).scale(1.25, 1.15, 0.9), 0, 0.3, 0), moved(new T.SphereGeometry(0.16, 10, 8), 0.2, 0.62, 0), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, 0.08), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, -0.08), moved(new T.CylinderGeometry(0.035, 0.035, 0.5, 5), -0.38, 0.4, 0, 0, 0, 0.6)]; for (const e of g) solid.push(tint(moved(e, p.x, 0.12, -p.y, 0, a), col)); }
+  for (let i = 0; i < 16; i++) { const from = kind === 1 ? 110 : 200, s = from + rnd() * (sEnd - from - 10), p = route.at(s, (i % 2 ? 1 : -1) * 7.6), a = rnd() * 6, col = ['#e8def8', '#1a1235', '#a79bd0'][i % 3], g = [moved(new T.SphereGeometry(0.22, 10, 8).scale(1.25, 1.15, 0.9), 0, 0.3, 0), moved(new T.SphereGeometry(0.16, 10, 8), 0.2, 0.62, 0), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, 0.08), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, -0.08), moved(new T.CylinderGeometry(0.035, 0.035, 0.5, 5), -0.38, 0.4, 0, 0, 0, 0.6)]; for (const e of g) solid.push(tint(moved(e, p.x, 0.12, -p.y, 0, a), col)); }
 
   // the car park in Eminönü where the title is painted
   const stand = new T.Group(); world.add(stand); let n = 0;
@@ -126,6 +149,8 @@ export function city(scene) {
   const strong = new T.MeshLambertMaterial({ vertexColors: true }), a = new T.Mesh(mergeGeometries(solid), strong), b = new T.Mesh(mergeGeometries(shine), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false })); a.castShadow = false; a.receiveShadow = true; world.add(a, b);
   return world;
 }
+/* give the memory of a finished city back; the cars' shapes are shared and stay */
+export function forget(world) { const cars = new Set([...cache.values()].flat()); world.traverse(o => { if (!o.isMesh) return; if (!cars.has(o.geometry)) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [o.material].flat()) for (const t of [m.map, m.emissiveMap]) if (t && t !== softDot) t.dispose(); }); world.removeFromParent(); }
 
 /* The street by Taksim, rebuilt for every round from the same list of boxes the car's LiDAR hits. */
 export function street(lot) {
