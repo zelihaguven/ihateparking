@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I hate parking</title>
+<meta name="claude:search" content="A 3D browser driving and parking game set in Istanbul at night. Drive a pink car through traffic over the Galata Bridge to Taksim, then find a space and park against the clock, or give up and watch an autonomous parking algorithm take over and park it.">
+<meta name="description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
+<meta property="og:title" content="I hate parking, so I taught a car to do it">
+<meta property="og:description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body class="title">
+<canvas id="view" aria-label="A pink car in Istanbul at night"></canvas>
+
+<div id="hud"><b id="clock">0</b><span id="clockword">seconds</span><b id="bumps">0</b><span id="bumpword">bumps</span></div>
+<nav><button id="speed">4x speed</button><button id="sound" aria-pressed="true">Sound on</button><button id="how">How it works</button></nav>
+<p id="shout" aria-live="polite"></p>
+<div id="phone" role="status"><b>Everyone</b><span id="message"></span></div>
+<div id="count" role="timer"></div>
+<div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
+
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd>Drive to Taksim</button><button id="watch">Let my code park it</button></div>
+<button id="help">I give up. You park it.</button>
+<div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
+
+<section id="end">
+  <div><b>You</b><p id="you"></p></div>
+  <div><b>My code</b><p id="code"></p></div>
+  <footer><button id="again">Again</button><button id="share">Share</button></footer>
+</section>
+
+<dialog id="about">
+  <h2>How does it park?</h2>
+  <ul>
+    <li><b>It starts blind.</b> It learns the street with a simulated LiDAR. The blue-green marks are what it has really sensed.</li>
+    <li><b>It never sees the painted lines.</b> It works out where a space is from the parked cars and the kerb.</li>
+    <li><b>It checks before it parks.</b> No safe space means it stops and says so.</li>
+    <li><b>It plans like a driver.</b> Forwards, backwards, and as many turns as the gap needs.</li>
+  </ul>
+  <p>In my last test on 100 new car parks it parked correctly in 97, never in a wrong place, and hit nothing. In the other three it did not park. All in simulation, so please keep driving your real car yourself.</p>
+  <p>This page runs a JavaScript version of my Python code. It parks, it does not drive in traffic. One thing is easier here: the car always knows its exact position.</p>
+  <footer><a href="https://github.com/zelihaguven/ihateparking">See the code on GitHub</a><button id="close">Back to the game</button></footer>
+</dialog>
+
+<script src="stack.js"></script>
+<script src="detector.js"></script>
+<script src="brain.js"></script>
+<script src="streets.js"></script>
+<script src="worker.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

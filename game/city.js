@@ -1,0 +1,140 @@
+/* What you see: Istanbul at night, from Eminönü over the Galata Bridge to Taksim. No game rules here.
+ * Game coordinates are (x, y) in metres; on screen that is x to the right and y away from the viewer. */
+import * as T from 'three';
+import { RoundedBoxGeometry as Rounded } from './lib/RoundedBoxGeometry.js';
+import { mergeGeometries } from './lib/BufferGeometryUtils.js';
+const { PI, sin, cos, atan2, hypot, floor, abs, max, min } = Math;
+export const C = { sky: '#2b1c66', road: '#2f2658', paint: '#cfc3e6', pink: '#ff2f86', cyan: '#6ff5e4', cream: '#fff1c9', cars: ['#6a5c9c', '#574a86', '#8577b8', '#463b72', '#a79bd0'], taxi: '#7a6bb0' };
+export const PLAZA = { x: -400, y: -150 }, JUNCTION = -52;
+
+/* ---------- the route: a list of points every half metre ---------- */
+export const route = (() => {
+  const v = [[-440, -150], [-400, -150], [-340, -150], [-250, -150], [-205, -138], [-172, -98], [-140, -30], [-100, -2], [-70, 0], [-40, 0], [0, 0], [66, 0]].map(p => new T.Vector3(p[0], p[1], 0));
+  const curve = new T.CatmullRomCurve3(v, false, 'centripetal'), n = floor(curve.getLength() * 2), pts = curve.getSpacedPoints(n).map(p => ({ x: p.x, y: p.y })), step = curve.getLength() / n;
+  pts.forEach((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(n, i + 1)]; p.yaw = atan2(b.y - a.y, b.x - a.x); });
+  const at = (s, d = 0) => { const f = max(0, min(n - 1.001, s / step)), i = floor(f), a = pts[i], b = pts[i + 1], t = f - i, yaw = a.yaw + (b.yaw - a.yaw) * t; return { x: a.x + (b.x - a.x) * t - sin(yaw) * d, y: a.y + (b.y - a.y) * t + cos(yaw) * d, yaw }; };
+  const find = (p, near) => { let best = 0, d = Infinity; const from = near === undefined ? 0 : max(0, floor(near / step) - 40), to = near === undefined ? n : min(n, floor(near / step) + 40); for (let i = from; i <= to; i++) { const e = hypot(pts[i].x - p.x, pts[i].y - p.y); if (e < d) { d = e; best = i; } } const q = pts[best]; return { s: best * step, d: -sin(q.yaw) * (p.x - q.x) + cos(q.yaw) * (p.y - q.y), yaw: q.yaw }; };
+  return { pts, step, length: n * step, at, find, sOf: x => { let k = 0; while (pts[k].x < x) k++; return k * step; } };
+})();
+/* how far from the middle of the road a car may go */
+export const roadHalf = s => { const x = s - 40; return x < 26 ? 10 : x < 42 ? 10 - (x - 26) / 16 * 4 : 6; };
+
+const seeded = seed => { let r = seed; return () => (r = r * 16807 % 2147483647) / 2147483647; };
+const tint = (geo, colour) => { const g = geo.index ? geo.toNonIndexed() : geo, c = new T.Color(colour), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
+const moved = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => geo.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(1, 1, 1)));
+const box = (l, h, w, x, y, z, colour) => tint(moved(new T.BoxGeometry(l, h, w), x, y, z), colour);
+const tube = (r1, r2, h, x, y, z, colour, n = 20) => tint(moved(new T.CylinderGeometry(r1, r2, h, n), x, y, z), colour);
+
+/* ---------- cars: one mesh for the body, one for everything that glows ---------- */
+const profile = (pts, width, b) => { const s = new T.Shape(); pts.forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: width - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3 }); return g.translate(0, 0, b - width / 2); };
+const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }), glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), cache = new Map();
+export function car(colour, { mine = false, taxi = false, lit = false } = {}) {
+  const key = [colour, mine, taxi, lit].join(); let parts = cache.get(key);
+  if (!parts) {
+    const body = [tint(profile([[-1.98, 0.42], [1.98, 0.42], [2.02, 0.78], [1.7, 0.98], [0.88, 1.06], [-1.9, 1.06], [-2.04, 0.85]], 1.9, 0.14), colour), tint(profile([[-1.5, 1.05], [1.02, 1.05], [0.37, 1.56], [-1.07, 1.56]], 1.62, 0.1), '#0c0819'), tint(moved(new Rounded(1.58, 0.12, 1.52, 3, 0.05), -0.35, 1.67, 0), colour)], light = [];
+    for (const x of [-1.29, 1.29]) for (const z of [-1, 1]) { body.push(tint(moved(new T.CylinderGeometry(0.41, 0.41, 0.26, 20), x, 0.41, z * 0.87, PI / 2), '#0b0716'), tint(moved(new T.CylinderGeometry(0.2, 0.2, 0.3, 14), x, 0.41, z * 0.87, PI / 2), '#b9aed6')); }
+    for (const z of [-0.59, 0.59]) { light.push(box(0.1, 0.2, 0.42, 2.17, 0.76, z, lit || mine ? C.cream : '#54487f')); light.push(box(0.1, 0.18, 0.4, -2.18, 0.84, z, lit || mine ? '#ff2646' : '#4d1735')); }
+    if (mine) for (const z of [-0.24, 0.24]) light.push(box(1.52, 0.03, 0.22, -0.35, 1.745, z, '#ffffff'));
+    if (taxi) light.push(box(0.3, 0.26, 0.9, -0.35, 1.88, 0, C.cream));
+    parts = [mergeGeometries(body), mergeGeometries(light)]; cache.set(key, parts);
+  }
+  const g = new T.Group(), a = new T.Mesh(parts[0], paint), b = new T.Mesh(parts[1], glow); a.castShadow = a.receiveShadow = true; g.add(a, b); return g;
+}
+export const put = (o, x, y, yaw = 0) => { o.position.x = x; o.position.z = -y; o.rotation.y = yaw; return o; };
+
+/* ---------- textures drawn here, so there are no picture files ---------- */
+const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
+export const softDot = canvas(128, 128, q => { const g = q.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#ffffff70'); g.addColorStop(1, '#fff0'); q.fillStyle = g; q.fillRect(0, 0, 128, 128); });
+const flat = (l, w, material, x, y, yaw = 0, h = 0.02) => { const m = new T.Mesh(new T.PlaneGeometry(l, w), material); m.rotation.set(-PI / 2, 0, yaw); m.position.set(x, h, -y); m.receiveShadow = true; return m; };
+const paintMaterial = new T.MeshLambertMaterial({ color: C.paint, emissive: C.paint, emissiveIntensity: 0.16 });
+export function words(text, wide, tall, x, y, yaw = 0, strength = 0.3) {
+  const map = canvas(8, 8, () => {}); const c = map.image, q = c.getContext('2d'); q.font = '360px Anton'; const m = q.measureText(text); c.width = m.width + 16; c.height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent + 16; q.font = '360px Anton'; q.fillStyle = '#fff'; q.fillText(text, 8, m.actualBoundingBoxAscent + 8);
+  return flat(wide, tall, new T.MeshLambertMaterial({ map, transparent: true, color: '#efe6ff', emissive: '#efe6ff', emissiveMap: map, emissiveIntensity: strength, depthWrite: false }), x, y, yaw, 0.045);
+}
+export const bayLines = b => { const g = new T.Group(); for (const [l, w, x, z] of [[b.l, 0.12, 0, b.w / 2], [b.l, 0.12, 0, -b.w / 2], [0.12, b.w, b.l / 2, 0], [0.12, b.w, -b.l / 2, 0]]) g.add(flat(l, w, paintMaterial, x, z)); return put(g, b.x, b.y, b.yaw); };
+
+/* ---------- the city ---------- */
+export function city(scene) {
+  const rnd = seeded(5), solid = [], shine = [], world = new T.Group(); scene.add(world);
+  const ribbon = (from, to, a, b, colour, h, dash = 0) => { // a strip along the route between two offsets
+    const v = []; for (let s = from; s < to; s += dash ? dash * 2 : 2) { const e = min(to, s + (dash || 2)), p = route.at(s, a(s)), q = route.at(s, b(s)), r = route.at(e, b(e)), t = route.at(e, a(e)); v.push(p.x, h, -p.y, t.x, h, -t.y, r.x, h, -r.y, p.x, h, -p.y, r.x, h, -r.y, q.x, h, -q.y); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, typeof colour === 'string' ? new T.MeshLambertMaterial({ color: colour, side: T.DoubleSide }) : colour); m.receiveShadow = true; world.add(m);
+  };
+  const sBridge = route.sOf(-352), sShore = route.sOf(-252), sJ = route.sOf(JUNCTION), sEnd = route.length, k = v => () => v, wide = i => s => i * roadHalf(s), stripe = paintMaterial.clone(); stripe.side = T.DoubleSide;
+  // ground: land on both shores, water between
+  const land = new T.MeshLambertMaterial({ color: '#241c4a' }), waterM = new T.MeshLambertMaterial({ color: '#0f1a5c', emissive: '#0b1250', emissiveIntensity: 0.5 });
+  world.add(flat(1400, 1400, waterM, 0, 0, 0, -1.4), flat(260, 700, land, -482, -150, 0, -0.06), flat(600, 900, land, 48, 100, 0, -0.06));
+  for (let i = 0; i < 90; i++) { const x = -350 + rnd() * 96, y = -150 + (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 110); shine.push(box(1.5 + rnd() * 5, 0.02, 0.18, x, -1.36, -y, rnd() < 0.7 ? '#4a47a8' : '#a9669b')); }
+  ribbon(0, sEnd + 1, wide(1), wide(-1), C.road, 0.0); ribbon(42 + 26, sEnd, s => roadHalf(s), s => roadHalf(s) + 3.4, '#4a3f7a', 0.12); ribbon(42 + 26, sEnd, s => -roadHalf(s) - 3.4, s => -roadHalf(s), '#4a3f7a', 0.12);
+  world.add(flat(66, 44, new T.MeshLambertMaterial({ color: C.road }), PLAZA.x - 6, PLAZA.y, 0, -0.01), flat(60, 700, new T.MeshLambertMaterial({ color: '#2b2351' }), 98, 0, 0, -0.01));
+  ribbon(82, sJ - 8, k(0.12), k(0.24), stripe, 0.03); ribbon(82, sJ - 8, k(-0.24), k(-0.12), stripe, 0.03); for (const d of [3.1, -3.1]) ribbon(84, sJ - 10, k(d - 0.07), k(d + 0.07), stripe, 0.03, 3);
+  world.add(flat(11, 170, new T.MeshLambertMaterial({ color: C.road }), JUNCTION + 6, 0, 0, 0.13)); // the cross street
+  for (let i = 0; i < 9; i++) world.add(flat(2.6, 0.6, paintMaterial, JUNCTION - 5, -5.2 + i * 1.3, 0, 0.14), flat(2.6, 0.6, paintMaterial, JUNCTION + 16, -5.2 + i * 1.3, 0, 0.14));
+  world.add(words('TAKSİM', 9.5, 9, -14, 0, -PI / 2, 0.12));
+
+  // Galata Bridge: rail, lamps and the people who fish there day and night
+  for (let s = sBridge; s < sShore; s += 4) for (const d of [9.6, -9.6]) { const p = route.at(s + 2, d); solid.push(box(4, 0.12, 0.12, p.x, 1.15, -p.y, '#8f80c4'), box(0.12, 1.1, 0.12, p.x, 0.6, -p.y, '#8f80c4')); if (rnd() < 0.62) { const i = Math.sign(d), z = -(p.y - i * 0.55), x = p.x + rnd() * 2; solid.push(tube(0.2, 0.28, 0.95, x, 0.85, z, C.cars[floor(rnd() * 5)], 8), tint(moved(new T.SphereGeometry(0.19, 8, 6), x, 1.52, z), '#d8c6da'), tint(moved(new T.CylinderGeometry(0.025, 0.025, 3.4, 4), x, 2.2, z - i * 1.5, -i * 1.05), '#d8cdf0')); } }
+  // lamps with a pool of light
+  const pool = new T.MeshBasicMaterial({ map: softDot, color: '#b48cff', transparent: true, opacity: 0.34, depthWrite: false, blending: T.AdditiveBlending }), pools = [];
+  for (let s = 72, i = 0; s < sEnd - 6; s += 17, i++) { const side = i % 2 ? 1 : -1, x = route.at(s).x; if (abs(x - JUNCTION - 6) < 10) continue; const h = side * (roadHalf(s) + 0.7), p = route.at(s, h), q = route.at(s, h - side * 2.2); pools.push(q); if (x > -8) continue; solid.push(tube(0.07, 0.11, 7, p.x, 3.5, -p.y, '#7d70ae', 8)); const arm = moved(new T.BoxGeometry(0.1, 0.1, 2.4), 0, 0, 0, 0, p.yaw); solid.push(tint(arm.translate((p.x + q.x) / 2, 7, -(p.y + q.y) / 2), '#7d70ae')); shine.push(tint(moved(new T.BoxGeometry(0.9, 0.12, 0.4), q.x, 6.9, -q.y, 0, p.yaw), '#ffe3f1')); }
+  const lit = new T.InstancedMesh(new T.PlaneGeometry(19, 19), pool, pools.length), M = new T.Matrix4(), Q = new T.Quaternion().setFromEuler(new T.Euler(-PI / 2, 0, 0)), one = new T.Vector3(1, 1, 1); pools.forEach((p, i) => lit.setMatrixAt(i, M.compose(new T.Vector3(p.x, 0.15, -p.y), Q, one))); lit.frustumCulled = false; world.add(lit);
+
+  // apartment blocks along the road
+  const SIGNS = ['ÇAY', 'KEBAP', 'SİMİT', 'ECZANE', 'BÖREK', 'OTEL', 'KİTAP', 'KAHVE', 'DÖNER'], GLASS = ['#ffe9bd', '#ffd3e8', '#b8a8ff', '#ffe9bd'];
+  const blocks = [];
+  for (const side of [1, -1]) for (let s = sShore + 12; s < sEnd - 3; ) { const w = 9, p = route.at(s, side * 14.2), clear = route.pts.every(q => hypot(q.x - p.x, q.y - p.y) > 13.2); if (clear && abs(p.x - JUNCTION - 6) > 10.5) { blocks.push({ ...p, side }); s += w + 0.15; } else s += 1; }
+  for (const side of [1, -1]) for (let i = 0; i < 14; i++) { blocks.push({ x: JUNCTION + 6 + 11, y: side * (24 + i * 9.1), yaw: -PI / 2, side: 1 }, { x: JUNCTION + 6 - 11, y: side * (24 + i * 9.1), yaw: PI / 2, side: 1 }); }
+  for (let i = 0; i < 26; i++) blocks.push({ x: 128, y: -120 + i * 9.1, yaw: PI / 2, side: -1 });
+  for (let v = 0; v < 6; v++) {
+    const floors = 4 + v % 3, h = floors * 3.1 + 1, wall = ['#3d3269', '#493c78', '#352b5e', '#544589', '#40346e', '#4a3a72'][v];
+    const face = night => canvas(256, floors * 88 + 28, (q, W, H) => {
+      q.fillStyle = night ? '#000' : wall; q.fillRect(0, 0, W, H);
+      for (let f = 0; f < floors - 1; f++) for (let c = 0; c < 4; c++) { const on = (f * 7 + c * 5 + v * 3) % 11 < 4, x = 20 + c * 58, y = 26 + f * 88; if (!night) { q.fillStyle = '#2a2150'; q.fillRect(x - 4, y - 4, 46, 62); } q.fillStyle = on ? GLASS[(f + c + v) % 4] : night ? '#000' : '#191235'; q.fillRect(x, y, 38, 54); if (on) { q.fillStyle = night ? '#000' : wall; q.fillRect(x + 17, y, 4, 54); } }
+      const y = H - 92; q.fillStyle = night ? '#6d4f86' : '#1d1540'; q.fillRect(14, y + 34, W - 28, 58); q.fillStyle = night ? ['#ff2f86', '#5b46c9', '#c13a92'][v % 3] : '#5b46c9'; q.fillRect(8, y - 4, W - 16, 34); q.fillStyle = '#fff'; q.font = '27px Anton'; q.textAlign = 'center'; q.fillText(SIGNS[v], W / 2, y + 24);
+    });
+    const front = new T.MeshLambertMaterial({ map: face(false), emissiveMap: face(true), emissive: '#fff', emissiveIntensity: 0.8 }), plain = new T.MeshLambertMaterial({ color: wall }), roof = new T.MeshLambertMaterial({ color: '#2a2150' }), mine = blocks.filter((_, i) => (i * 5 + (i >> 2)) % 6 === v);
+    const mesh = new T.InstancedMesh(new T.BoxGeometry(9, h, 9), [plain, plain, roof, roof, front, front], mine.length), top = new T.InstancedMesh(new T.BoxGeometry(5, 0.9, 4.4), plain, mine.length);
+    mine.forEach((b, i) => { const q = new T.Quaternion().setFromEuler(new T.Euler(0, b.yaw, 0)); mesh.setMatrixAt(i, M.compose(new T.Vector3(b.x, h / 2, -b.y), q, one)); top.setMatrixAt(i, M.compose(new T.Vector3(b.x, h + 0.45, -b.y), q, one)); }); mesh.frustumCulled = top.frustumCulled = false; world.add(mesh, top);
+  }
+
+  // Galata Tower
+  const tower = (x, z) => { solid.push(tube(5, 5.6, 26, x, 13, z, '#7566ad', 28), tube(5.7, 5.2, 1.4, x, 26.6, z, '#8f80c4', 28), tube(4.4, 4.4, 4, x, 29, z, '#6a5c9c', 28), tube(0.05, 4.9, 9.5, x, 35.6, z, '#3d3269', 28)); shine.push(tube(5.75, 5.75, 0.22, x, 27.4, z, '#ff6fb0', 28)); for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI; shine.push(tint(moved(new T.BoxGeometry(0.9, 1.9, 0.3), x + 4.4 * sin(a), 29, z + 4.4 * cos(a), 0, a), C.cream)); if (i % 2) for (const y of [8, 15, 21]) shine.push(tint(moved(new T.BoxGeometry(0.6, 1.5, 0.3), x + (5.5 - y * 0.02) * sin(a), y, z + (5.5 - y * 0.02) * cos(a), 0, a), '#ffc9e2')); } };
+  tower(-168, 176);
+  // the mosque beside the bridge in Eminönü, seen across the water, and one on the far hill
+  const mosque = (x, z, m) => { const add = (g, c) => solid.push(tint(moved(g.scale(m, m, m), x, 0, z), c)); const dome = (r, X, Y, Z) => new T.SphereGeometry(r, 24, 12, 0, 2 * PI, 0, PI / 2).translate(X, Y, Z); add(new T.BoxGeometry(26, 9, 22).translate(0, 4.5, 0), '#5d4f94'); add(new T.CylinderGeometry(8.4, 8.4, 3, 28).translate(0, 10.5, 0), '#6a5c9c'); add(dome(8.4, 0, 12, 0), '#8577b8'); for (const [X, Z] of [[9, 0], [-9, 0], [0, 8], [0, -8]]) add(dome(5, X, 9, Z), '#7566ad'); for (const X of [-16, 16]) { add(new T.CylinderGeometry(0.8, 1, 30, 12).translate(X, 15, 10), '#8f80c4'); add(new T.ConeGeometry(1.1, 5, 12).translate(X, 32.5, 10), '#463b72'); for (const Y of [19, 25]) { add(new T.CylinderGeometry(1.7, 1.2, 0.7, 12).translate(X, Y, 10), '#a79bd0'); shine.push(tint(moved(new T.CylinderGeometry(1.75, 1.75, 0.16, 12).translate(X, Y + 0.45, 10).scale(m, m, m), x, 0, z), C.cream)); } } for (let i = 0; i < 9; i++) shine.push(tint(moved(new T.BoxGeometry(1, 2.4, 0.3).translate(-10 + i * 2.5, 5, 11.1).scale(m, m, m), x, 0, z), C.cream)); };
+  mosque(-214, 262, 1.5); mosque(-196, 62, 1.25);
+  // the Bosphorus Bridge, far away, all lights
+  for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 - 1, x = -20 + t * 120, z = 330 - t * 40; shine.push(box(1.1, 0.8, 0.8, x, 18, z, '#ff5aa5')); if (abs(t) < 0.62) shine.push(box(1.1, 0.8, 0.8, x, 20 + 34 * (t / 0.62) ** 2, z, '#ff9cc9')); }
+  for (const t of [-0.62, 0.62]) shine.push(box(2.4, 56, 2.4, -20 + t * 120, 27, 330 - t * 40, '#8d5ad0'));
+  // sky: a warm band of city light over the rooftops
+  const dome = canvas(8, 256, (q, w, h) => { const g = q.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e0830'); g.addColorStop(0.36, '#1d1250'); g.addColorStop(0.47, '#4a2784'); g.addColorStop(0.5, '#7a3592'); g.addColorStop(1, '#2b1c66'); q.fillStyle = g; q.fillRect(0, 0, w, h); });
+  const sky = new T.Mesh(new T.SphereGeometry(700, 24, 24), new T.MeshBasicMaterial({ map: dome, side: T.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -1; sky.position.set(-150, 0, 0); world.add(sky);
+  const stars = new T.InstancedMesh(new T.OctahedronGeometry(1.1), new T.MeshBasicMaterial({ color: '#d9ccff', fog: false, toneMapped: false }), 130); for (let i = 0; i < 130; i++) { const a = rnd() * 2 * PI, e = 0.16 + rnd() * 1.1, r = 660, z = 0.4 + rnd(); stars.setMatrixAt(i, new T.Matrix4().makeScale(z, z, z).setPosition(r * cos(e) * cos(a) - 150, r * sin(e), r * cos(e) * sin(a))); } stars.frustumCulled = false; world.add(stars);
+  // the hills on both shores: roofs and a few lit windows
+  for (let i = 0; i < 150; i++) { const far = i % 3, x = -232 + rnd() * 190, z = 150 + (rnd() < 0.5 ? -1 : 1) * (34 + rnd() * 230), h = 9 + rnd() * 12 + far * 5; if (route.pts.some(p => hypot(p.x - x, -p.y - z) < 24) || hypot(x + 168, z - 176) < 16 || hypot(x + 214, z - 262) < 38 || hypot(x + 196, z - 62) < 34 || abs(x - JUNCTION) < 30) continue; const w = 8 + rnd() * 6; solid.push(box(w, h, w, x, h / 2, z, ['#3d3269', '#493c78', '#352b5e'][i % 3])); for (let k = 0; k < 5; k++) if (rnd() < 0.7) shine.push(box(0.2, 1.3, 1, x - w / 2 - 0.1, 3 + rnd() * (h - 5), z + (rnd() - 0.5) * (w - 2), k % 2 ? C.cream : '#ff9cc9')); }
+  // Taksim Square: the Republic Monument and the old tram
+  solid.push(tube(8, 8.4, 0.5, 84, 0.25, 0, '#5d4f94', 36), tube(4.6, 5, 0.6, 84, 0.8, 0, '#6a5c9c', 28)); for (const z of [-2.1, 2.1]) solid.push(box(3, 8, 1.3, 84, 5, z, '#a79bd0')); solid.push(box(3, 2, 5.5, 84, 9.6, 0, '#b9aee0'), box(3.4, 0.5, 6, 84, 10.8, 0, '#d8cdf0'), tint(moved(new T.TorusGeometry(1.45, 0.35, 8, 20, PI), 82.6, 7.2, 0, 0, PI / 2), '#d8cdf0')); for (const [x, z, h] of [[81.6, 0, 1.9], [81.9, 0.9, 1.7], [81.9, -0.9, 1.7], [82.2, 1.5, 1.6], [82.2, -1.5, 1.6]]) solid.push(tube(0.18, 0.34, h, x, 1.1 + h / 2, z, '#463b72', 8), tint(moved(new T.SphereGeometry(0.2, 8, 6), x, 1.25 + h, z), '#463b72'));
+  solid.push(box(2.5, 1.5, 8, 73, 1.1, -7.5, '#c23a86'), box(2.4, 1.1, 7.8, 73, 2.4, -7.5, '#e8def8'), box(2.7, 0.3, 8.4, 73, 3.1, -7.5, '#c23a86')); for (let i = 0; i < 6; i++) shine.push(box(2.46, 0.8, 0.95, 73, 2.4, -10.6 + i * 1.25, C.cream));
+  // cats own the pavement
+  for (let i = 0; i < 16; i++) { const s = sShore + 20 + rnd() * (sEnd - sShore - 30), p = route.at(s, (i % 2 ? 1 : -1) * 7.6), a = rnd() * 6, col = ['#e8def8', '#1a1235', '#a79bd0'][i % 3], g = [moved(new T.SphereGeometry(0.22, 10, 8).scale(1.25, 1.15, 0.9), 0, 0.3, 0), moved(new T.SphereGeometry(0.16, 10, 8), 0.2, 0.62, 0), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, 0.08), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, -0.08), moved(new T.CylinderGeometry(0.035, 0.035, 0.5, 5), -0.38, 0.4, 0, 0, 0, 0.6)]; for (const e of g) solid.push(tint(moved(e, p.x, 0.12, -p.y, 0, a), col)); }
+
+  // the car park in Eminönü where the title is painted
+  const stand = new T.Group(); world.add(stand); let n = 0;
+  for (const [z, dir, wideGap] of [[-13.4, -1, false], [15.8, 1, true], [-20, 1, false], [22.4, -1, false], [-32, -1, false], [34, 1, false], [-38.6, 1, false], [40.6, -1, false]]) for (let x = -30; x <= 30; x += 3) { if (wideGap && abs(x) <= 9) continue; stand.add(flat(0.14, 5.2, paintMaterial, PLAZA.x + x - 1.5, PLAZA.y - z)); if ((x * 7 + z * 3 + 400 | 0) % 6 !== 1) { const c = car(C.cars[(n * 3 + (n >> 2)) % 5]); put(c, PLAZA.x + x + sin(n * 7) * 0.12, PLAZA.y - z + sin(n * 5) * 0.25, dir * PI / 2 + sin(n * 11) * 0.05); stand.add(c); } n++; }
+  world.add(words('I HATE', 17.5, 7.6, PLAZA.x - 7.6, PLAZA.y + 5.3, 0, 0.55), words('PARKING', 32.8, 10.4, PLAZA.x, PLAZA.y - 5.2, 0, 0.55));
+
+  const strong = new T.MeshLambertMaterial({ vertexColors: true }), a = new T.Mesh(mergeGeometries(solid), strong), b = new T.Mesh(mergeGeometries(shine), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false })); a.castShadow = false; a.receiveShadow = true; world.add(a, b);
+  return world;
+}
+
+/* The street by Taksim, rebuilt for every round from the same list of boxes the car's LiDAR hits. */
+export function street(lot) {
+  const g = new T.Group(); let n = lot.seed; const taxis = [];
+  for (const b of lot.bays) g.add(bayLines(b));
+  for (const o of lot.obstacles) {
+    if (o.kind === 'car') { const c = car(C.cars[(n++ * 3 + (n >> 2)) % 5]); c.scale.set(o.l / 4.4, 1, o.w / 1.9); g.add(put(c, o.x, o.y, o.yaw)); }
+    else if (o.kind === 'taxi') { const c = car(C.taxi, { taxi: true, lit: true }); g.add(put(c, o.x, o.y, o.yaw)); taxis.push([c, o.x]); }
+    else { const m = new T.Mesh(o.kind === 'kerb' ? new T.BoxGeometry(o.l, 0.2, o.w) : new T.CylinderGeometry(0.15, 0.17, 0.9, 12), new T.MeshLambertMaterial({ color: '#9184c8' })); m.position.y = o.kind === 'kerb' ? 0.1 : 0.45; g.add(put(m, o.x, o.y, o.yaw)); }
+  }
+  g.taxis = taxis; return g;
+}
