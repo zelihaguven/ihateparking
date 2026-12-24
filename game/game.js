@@ -96,7 +96,7 @@ function end() {
 }
 function again() { if (you) round_++; build(); phase = 'end'; road(); }
 async function share() {
-  const mine = !you ? 'I let her code park in Taksim.' : you.parked ? `I parked in Taksim in ${plural(round(you.time), 'second')} with ${plural(you.bumps, 'bump')}.` : `I gave up parking in Taksim after ${plural(you.bumps, 'bump')}.`, text = `${mine} Her code: ${code.parked ? `${plural(round(code.time), 'second')}, ${plural(code.bumps, 'bump')}` : 'stopped safely'}.`, url = location.hostname.endsWith('github.io') ? location.href : 'https://github.com/zelihaguven/ihateparking', say = t => { $('share').textContent = t; };
+  const mine = !you ? 'I let her code park in Taksim.' : you.parked ? `I parked in Taksim in ${plural(round(you.time), 'second')} with ${plural(you.bumps, 'bump')}.` : `I gave up parking in Taksim after ${plural(you.bumps, 'bump')}.`, text = `${mine} Her code: ${code.parked ? `${plural(round(code.time), 'second')}, ${plural(code.bumps, 'bump')}` : 'stopped safely'}.`, url = location.protocol === 'https:' && !location.hostname.includes('claude') ? location.href : 'https://github.com/zelihaguven/ihateparking', say = t => { $('share').textContent = t; };
   try { await navigator.share({ text, url }); } catch (e) { if (e.name !== 'AbortError') navigator.clipboard?.writeText(`${text} ${url}`).then(() => say('Copied'), () => say('Could not copy')); }
 }
 

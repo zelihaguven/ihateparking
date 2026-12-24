@@ -10,13 +10,13 @@
 > Earlier web lab: [ihateparking-zanntidj.manus.space](https://ihateparking-zanntidj.manus.space)
 > (see [Earlier stages](docs/earlier-stages.md)).
 
-### [Play: drive to Taksim, then try to park](https://zelihaguven.github.io/ihateparking/game/)
+### The game: drive to Taksim, then try to park
 
-[![A pink car crosses the Galata Bridge at night, bumps a parked car near Taksim, and the algorithm takes over and parks it](assets/game.gif)](https://zelihaguven.github.io/ihateparking/game/)
+[![A pink car crosses the Galata Bridge at night, bumps a parked car near Taksim, and the algorithm takes over and parks it](assets/game.gif)](game/README.md)
 
 I hate parking, so I taught a car to do it. Drive through Istanbul at night, then find a space
 before the clock runs out. Or give up, and my code parks the car from wherever you left it.
-How the game was made: [game/README.md](game/README.md).
+How to run it, and how it was made: [game/README.md](game/README.md).
 
 ![The car explores an unknown lot, checks a gap between two parked cars and parks in it](assets/mission_104.gif)
 
