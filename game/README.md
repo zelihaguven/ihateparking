@@ -30,6 +30,6 @@ What differs from the Python missions:
 - The code only parks. It does not drive in traffic.
 - The car knows its exact position. The published 97/100 result does not have that help.
 - It can be handed over touching something, so it may start by easing out with a smaller margin.
-- The streets are parallel parking only. I tried 12 of them, 60 starts in all: 58 parked correctly,
-  2 stopped, none hit anything or parked in the wrong place. The game uses 9 of the streets where
-  every try parked, so it is not a benchmark.
+- The streets are parallel parking only. The nine in the game were picked from twelve because my code did
+  well there, so this is not a benchmark. On those nine, 108 tries from the entrance with different LiDAR
+  noise: 104 parked correctly, 4 stopped without parking, none hit anything or parked in the wrong place.
