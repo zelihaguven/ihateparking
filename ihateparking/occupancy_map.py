@@ -102,6 +102,31 @@ class OccupancyGrid:
         seen[free_flat] = True
         seen[hit_flat] = True
 
+    def recentre(self) -> bool:
+        """Slide the map window over what has been seen, once that reaches its edge.
+
+        The window starts centred on the car, which may stand in a corner of
+        the lot: 9027 reaches 51 m from the start, and the far end of a row
+        was cut off at 50 m. Nothing seen is dropped; True if the map moved.
+        Snapshots (``MapWorld``) taken before a move no longer line up.
+        """
+        rows, cols = np.nonzero(self.observed)
+        if rows.size == 0:
+            return False
+        first, last = np.array([rows.min(), cols.min()]), np.array([rows.max(), cols.max()])
+        if first.min() > 0 and (last < np.array(self.shape) - 1).all():
+            return False
+        shift = (np.array(self.shape) - 1 - first - last) // 2
+        if not shift.any():
+            return False
+        moved = np.zeros_like(self.log_odds), np.zeros_like(self.observed)
+        for old, new in zip((self.log_odds, self.observed), moved):
+            new[rows + shift[0], cols + shift[1]] = old[rows, cols]
+        self.log_odds, self.observed = moved
+        res = self.config.resolution
+        self.origin = (self.origin[0] - shift[1] * res, self.origin[1] - shift[0] * res)
+        return True
+
     def states(self) -> np.ndarray:
         cfg = self.config
         out = np.full(self.shape, UNKNOWN, dtype=np.uint8)
@@ -167,7 +192,10 @@ class MapWorld:
         self._radius = math.hypot(self._half_length, self._half_width)
 
     def distance_at(self, x: float, y: float) -> float:
-        row, col = self.grid.to_cell(x, y)
+        # Plain floats: the planner asks a million times per mission, and numpy
+        # calls on single numbers are ten times slower.
+        origin, res = self.grid.origin, self.grid.config.resolution
+        row, col = math.floor((y - origin[1]) / res), math.floor((x - origin[0]) / res)
         if not (0 <= row < self.grid.shape[0] and 0 <= col < self.grid.shape[1]):
             return 0.0
         return float(self.distance[row, col])
@@ -183,6 +211,18 @@ class MapWorld:
             return True
         if clearance > self._radius + margin + res:
             return False
+        # Three discs settle most of the rest without looking at any cell:
+        # together they cover the inflated footprint, and smaller ones lie
+        # inside it. ``rounding``: the clearance is that of a cell centre.
+        half_length, half_width = self._half_length + margin + res / 2.0, self._half_width + margin + res / 2.0
+        rounding = 0.75 * res
+        ahead = half_length * 2.0 / 3.0
+        front, back = self.distance_at(cx + ahead * c, cy + ahead * s), self.distance_at(cx - ahead * c, cy - ahead * s)
+        if min(clearance, front, back) - rounding > math.hypot(half_length / 3.0, half_width):
+            return False
+        inner = min(half_width, half_length / 3.0)
+        if clearance + rounding < half_width or 0.0 < front < inner - rounding or 0.0 < back < inner - rounding:
+            return True
         reach = self._radius + margin + res
         bx0, bx1 = int(math.floor((cx - reach) / self._bucket)), int(math.floor((cx + reach) / self._bucket))
         by0, by1 = int(math.floor((cy - reach) / self._bucket)), int(math.floor((cy + reach) / self._bucket))

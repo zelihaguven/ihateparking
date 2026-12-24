@@ -8,7 +8,7 @@ from typing import Optional
 
 from .geometry import Pose, angle_error, distance
 from .holonomic_heuristic import DistanceField, build_distance_field
-from .reeds_shepp import ReedsSheppPath, reeds_shepp_paths, sample_path
+from .reeds_shepp import ReedsSheppPath, iter_path, reeds_shepp_paths
 from .world import ParkingWorld
 
 
@@ -119,11 +119,14 @@ class HybridAStar:
                 key=lambda item: self._analytic_cost(item, node.gear),
             )[: cfg.analytic_candidates]
             for path in paths:
-                samples = sample_path(node.pose, path, cfg.analytic_sample)
-                if any(self._blocked(sample.pose) for sample in samples):
-                    continue
-                poses, gears, steerings = self._decimate(samples, wheelbase)
-                return poses, gears, steerings, self._analytic_cost(path, node.gear)
+                samples = []
+                for sample in iter_path(node.pose, path, cfg.analytic_sample):
+                    if self._blocked(sample.pose):
+                        break  # most curves hit something early
+                    samples.append(sample)
+                else:
+                    poses, gears, steerings = self._decimate(samples, wheelbase)
+                    return poses, gears, steerings, self._analytic_cost(path, node.gear)
         return None
 
     def _decimate(self, samples, wheelbase: float) -> tuple[list[Pose], list[int], list[float]]:

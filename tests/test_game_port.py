@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 pytest.importorskip("scipy")
 
+from ihateparking import row_lattice, slot_detector  # noqa: E402
 from ihateparking.lidar import scan  # noqa: E402
 from ihateparking.occupancy_map import MapWorld, OccupancyGrid  # noqa: E402
 from ihateparking.planner import HybridAStar, PlannerConfig  # noqa: E402
@@ -52,7 +53,11 @@ JS_MAP = "const g=new S.Grid(X.start.x,X.start.y);X.scans.forEach(s=>g.integrate
 
 
 @pytest.mark.parametrize("seed,scenario", [(6001, "mixed"), (6003, "mixed"), (6007, "mixed"), (6016, "mixed"), (9001, "parallel"), (9004, "parallel")])
-def test_same_map_same_bays_same_plan(seed, scenario):
+def test_same_map_same_bays_same_plan(seed, scenario, monkeypatch):
+    # The game's copy has no rules for row ends or two-car runs (roadmap B1,
+    # B2) yet: it is compared with the detector without them.
+    monkeypatch.setattr(slot_detector, "_row_ends", lambda *args: [])
+    monkeypatch.setattr(row_lattice, "two_car_offset", lambda *args: None)
     lot, grid, scans = mapped(seed, scenario)
     slots = {t: detect_slots(grid, lot.vehicle, tentative=t) for t in (False, True)}
     start = {"x": lot.start.x, "y": lot.start.y, "yaw": lot.start.yaw}

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Callable, Optional
+from typing import Callable, Iterator, Optional
 
 from .geometry import Pose, wrap_angle
 
@@ -278,6 +278,11 @@ def reeds_shepp_paths(start: Pose, goal: Pose, turning_radius: float) -> list[Re
 
 
 def sample_path(start: Pose, path: ReedsSheppPath, step: float) -> list[PathSample]:
+    """All of ``iter_path``."""
+    return list(iter_path(start, path, step))
+
+
+def iter_path(start: Pose, path: ReedsSheppPath, step: float) -> Iterator[PathSample]:
     """Sample a path in world coordinates, always including every segment end.
 
     Each sample carries the gear and curvature used to arrive at it, so a
@@ -286,7 +291,6 @@ def sample_path(start: Pose, path: ReedsSheppPath, step: float) -> list[PathSamp
     if step <= 0.0:
         raise ValueError("step must be positive")
     radius = path.turning_radius
-    samples: list[PathSample] = []
     x, y, yaw = 0.0, 0.0, 0.0
     for length, kind in zip(path.lengths, path.types):
         unit_length = length / radius
@@ -295,9 +299,8 @@ def sample_path(start: Pose, path: ReedsSheppPath, step: float) -> list[PathSamp
         curvature = 0.0 if kind == "S" else (1.0 if kind == "L" else -1.0) / radius
         for index in range(1, count + 1):
             sx, sy, syaw = _advance(x, y, yaw, unit_length * index / count, kind)
-            samples.append(PathSample(_to_world(start, sx, sy, syaw, radius), gear, curvature))
+            yield PathSample(_to_world(start, sx, sy, syaw, radius), gear, curvature)
         x, y, yaw = _advance(x, y, yaw, unit_length, kind)
-    return samples
 
 
 def _to_world(start: Pose, x: float, y: float, yaw: float, radius: float) -> Pose:

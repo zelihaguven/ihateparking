@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
+import time
 from typing import Callable, Optional
 
 import numpy as np
@@ -144,6 +145,7 @@ class MissionResult:
     evaluation: dict = field(default_factory=dict)
     estimate_trace: list[Pose] = field(default_factory=list)  # where the car believed it was
     park_time_s: Optional[float] = None  # from finding the bay it parked in to standing in it
+    decision_times_s: list[float] = field(default_factory=list)  # wall clock of each decision: bay search and planning together
 
     @property
     def localization_error_m(self) -> float:
@@ -471,7 +473,13 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
     recoveries = 0
     idle_recoveries = 0  # recoveries in a row without a frontier or a bay in between
     escapes = 0
+    # Clearance the current plan was made with, and is re-checked against: an
+    # escape checked against the full margin was dropped after every scan, 0.1 m
+    # at a time, until the car gave up (9031).
+    plan_margin = config.explore_margin_m
     step = 0
+    decision_started: Optional[float] = None
+    decision_times: list[float] = []
     controller = config.controller
 
     def log(kind: str, message: str) -> None:
@@ -482,13 +490,21 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
             active = [centre for centre, when in rejections if t - when < config.reject_retry_s]
             watcher(MissionSnapshot(t, current_mode, grid, pose, true_pose, plan, target, tuple(candidates), tuple(active), tuple(events[-WATCHED_EVENTS:])))
 
+    def decided() -> None:
+        """Close the open decision, if any, and keep how long it took (wall clock)."""
+        nonlocal decision_started
+        if decision_started is not None:
+            decision_times.append(time.perf_counter() - decision_started)
+            decision_started = None
+
     def finish(outcome: str, message: str, collisions: int = 0) -> MissionResult:
+        decided()
         log("end", message)
         show(outcome)
         evaluation = plant.evaluate(true_pose) if outcome == "PARKED" else {}
         success = outcome == "PARKED" and evaluation.get("in_bay", False) and collisions == 0
         park_time = t - bay_found_t if outcome == "PARKED" and bay_found_t is not None else None
-        return MissionResult(outcome, success, message, trace, gears, events, t, travelled, collisions, target, grid, evaluation, estimate_trace, park_time)
+        return MissionResult(outcome, success, message, trace, gears, events, t, travelled, collisions, target, grid, evaluation, estimate_trace, park_time, decision_times)
 
     def observe(estimate: Pose) -> Pose:
         """Take a scan, correct the estimate against the map, add the scan to it."""
@@ -504,7 +520,11 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
     pose = observe(pose)
     show(mode)
     while t < config.max_time_s:
+        decided()
         if mode == "decide":
+            decision_started = time.perf_counter()
+            grid.recentre()  # only here: no snapshot of the map outlives a decision
+            plan_margin = config.explore_margin_m
             world = MapWorld(grid, vehicle, pose, collision_margin=config.collision_margin_m)
             full_margin = MapWorld(grid, vehicle, pose, collision_margin=config.collision_margin_m, unknown_is_obstacle=False)
             if full_margin.is_collision(pose) and escapes < config.max_recoveries:
@@ -517,6 +537,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
                 bigger = PlannerConfig(max_expansions=config.recovery_expansions, goal_position_tolerance=1.2, goal_yaw_tolerance=math.pi)
                 plan, goal = _open_space_plan(grid, reduced, full_margin, pose, config, bigger)
                 if plan is not None:
+                    plan_margin = config.escape_margin_m
                     log("recover", f"too close to newly seen structure; easing away to ({goal.x:.1f}, {goal.y:.1f})")
                     mode = "explore"
                     tracker = PlanTracker(plan, vehicle.wheelbase, vehicle.max_steering, controller)
@@ -620,6 +641,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
                         escape_world = MapWorld(grid, vehicle, pose, collision_margin=config.escape_margin_m, unknown_is_obstacle=False)
                     plan, goal = _recover(grid, escape_world, pose, config, unreachable)
                     if plan is not None:
+                        plan_margin = escape_world.collision_margin
                         unreachable.clear()
                         log("recover", f"boxed in; manoeuvring to open space at ({goal.x:.1f}, {goal.y:.1f})")
                 if plan is None:
@@ -630,6 +652,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
             tracker = PlanTracker(plan, vehicle.wheelbase, vehicle.max_steering, controller)
             leg_start = travelled
 
+        decided()
         command = tracker.command(pose)
         if command is None:
             if mode == "park":
@@ -664,7 +687,7 @@ def run_mission(lot: Optional[ProceduralLot], config: MissionConfig = MissionCon
         if mode == "explore" and travelled - leg_start >= config.explore_horizon_m:
             mode = "decide"
             continue
-        if not _plan_still_clear(grid, vehicle, pose, plan, config.lookahead_check_m, config.collision_margin_m if mode == "park" else config.explore_margin_m):
+        if not _plan_still_clear(grid, vehicle, pose, plan, config.lookahead_check_m, config.collision_margin_m if mode == "park" else plan_margin):
             log("replan", "newly seen obstacle blocks the plan; replanning")
             if mode == "park" and target is not None:
                 rejections.append((target.center, t))
@@ -712,9 +735,7 @@ def scenario_lot(seed: int, scenario: str = "mixed") -> ProceduralLot:
 
 
 def _run_seed(seed: int, localization: str = "truth", scenario: str = "mixed", margin: float = 0.15, explore_margin: float = 0.30) -> dict:
-    import time as _time
-
-    started = _time.perf_counter()
+    started = time.perf_counter()
     lot = scenario_lot(seed, scenario)
     result = run_mission(lot, MissionConfig(localization=localization, collision_margin_m=margin, explore_margin_m=explore_margin), seed=seed)
     return {
@@ -729,7 +750,8 @@ def _run_seed(seed: int, localization: str = "truth", scenario: str = "mixed", m
         "message": result.message,
         "localization_error_m": round(result.localization_error_m, 3),
         "park_time_s": None if result.park_time_s is None else round(result.park_time_s, 1),
-        "wall_s": round(_time.perf_counter() - started, 1),
+        "decision_times_s": [round(value, 3) for value in result.decision_times_s],
+        "wall_s": round(time.perf_counter() - started, 1),
     }
 
 
@@ -797,6 +819,9 @@ def main(argv: list[str] | None = None) -> int:
         "p95_lateral_error_m": _percentile((row["evaluation"]["lateral_error_m"] for row in parked if "lateral_error_m" in row["evaluation"]), 95),
         "median_park_time_s": _median(row["park_time_s"] for row in parked if row["park_time_s"] is not None),
         "max_park_time_s": max((row["park_time_s"] for row in parked if row["park_time_s"] is not None), default=None),
+        "median_decision_time_s": _median(value for row in rows for value in row["decision_times_s"]),
+        "p95_decision_time_s": _percentile((value for row in rows for value in row["decision_times_s"]), 95),
+        "max_decision_time_s": max((value for row in rows for value in row["decision_times_s"]), default=None),
         "min_overlap": min((row["evaluation"]["overlap"] for row in parked), default=None),
         "max_axis_error_deg": max((row["evaluation"]["axis_error_deg"] for row in parked if "axis_error_deg" in row["evaluation"]), default=None),
     }

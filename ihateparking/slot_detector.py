@@ -178,6 +178,11 @@ PULL_SEARCH_M = 2.5
 MAX_PULL_IN_M = 1.5
 MAX_PULL_BACK_M = 0.5
 SQUARE_BACK_SPREAD_M = 0.4
+ROW_END_SEARCH_M = 9.0  # a row end further away than three bays is not this bay's business
+ROW_END_BACK_SPREAD_M = 0.25  # over a metre of the back: under 15 degrees
+ROW_END_GAP_STEPS = 8  # 0.8 m without kerb, in 0.1 m steps: longer than a few missed cells
+ROW_END_PILLAR_STEPS = 12  # a gap and a pillar, in 0.1 m steps
+ROW_END_SEEN_FREE = 0.6  # of the ground where the kerb stopped
 WALL_END_SNAP_M = 6.0
 AISLE_STRIP_M = 2.5
 AISLE_FREE_FRACTION = 0.8
@@ -188,6 +193,7 @@ KERB_FIT_MIN_HITS = 0.6  # fraction of rays behind the bay that must reach the k
 KERB_FIT_OUTLIER_M = 0.3
 KERB_FIT_MAX_RMS_M = 0.12
 KERB_FIT_MAX_TILT = math.radians(15.0)
+KERB_BETWEEN_COVERAGE = 0.95  # of the kerb between two cars seen; an opening is at least a car wide
 KERB_MIN_LENGTH_M = 7.0  # a parked car's side is never this long (cars are 4.2-4.9 m)
 RUN_PROBE_SPACING_M = 1.0
 RUN_SCORE_PENALTY = 10.0
@@ -327,21 +333,22 @@ def detect_slots(grid: OccupancyGrid, vehicle: VehicleSpec, tentative: bool = Fa
             clear = (occupied == 0) & (unknown <= max_unknown * area)
             if not clear.any():
                 continue
+            iv, iu = iv[clear], iu[clear]  # the rules below are only asked where the car fits
             # Side-by-side: ego length along the lattice u axis.
             for ok, open_flank, back, snug in _side_by_side(m, iv, iu, half_l, half_w, near_back_needed, flank_run_needed):
                 heading = axis if back > 0 else axis + math.pi
-                hits = np.nonzero(clear & ok)[0]
+                hits = np.nonzero(ok)[0]
                 for point, score in zip(m.world(iv[hits], iu[hits]), snug[hits]):
                     raw.append((float(score), SlotCandidate((float(point[0]), float(point[1])), wrap_angle(heading), "side_by_side", float(score))))
-                hits = np.nonzero(clear & open_flank)[0]
+                hits = np.nonzero(open_flank)[0]
                 for point, score in zip(m.world(iv[hits], iu[hits]), snug[hits]):
                     in_run.append((float(score), SlotCandidate((float(point[0]), float(point[1])), wrap_angle(heading), "side_by_side", float(score))))
             # Parallel: ego length also along u, kerb on a long side.
             for ok, open_end, _kerb, snug in _end_to_end(m, iv, iu, half_l, half_w):
-                hits = np.nonzero(clear & ok)[0]
+                hits = np.nonzero(ok)[0]
                 for point, score in zip(m.world(iv[hits], iu[hits]), snug[hits]):
                     raw.append((float(score), SlotCandidate((float(point[0]), float(point[1])), wrap_angle(axis), "end_to_end", float(score))))
-                hits = np.nonzero(clear & open_end)[0]
+                hits = np.nonzero(open_end)[0]
                 for point, score in zip(m.world(iv[hits], iu[hits]), snug[hits]):
                     in_run.append((float(score), SlotCandidate((float(point[0]), float(point[1])), wrap_angle(axis), "end_to_end", float(score))))
     refined = [(score, _refine(grid, states, edge_dir, vehicle, candidate, max_unknown)) for score, candidate in raw]
@@ -378,15 +385,23 @@ def _place_along_kerb(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndar
     band = (-vehicle.width / 2 + 0.2, vehicle.width / 2 + 0.6)
     offset = row_lattice.kerb_slot_offset(grid, states, center, u, aisle, band, vehicle.length)
     if offset is None:
-        # The wall end of a parallel row: the evidence that this row is
-        # parallel is the car parked along the kerb that closes the gap.
-        found = row_lattice.wall_end_offset(*row_lattice.kerb_profile(grid, states, center, u, aisle, band), vehicle.length)
-        if found is None:
-            return None
-        offset, car = found
+        # Too few cars for a lattice: two cars that close a run of bays, or
+        # the wall end of a parallel row. The evidence that this row is
+        # parallel is the cars parked along the kerb that close the gap.
+        runs, walls = row_lattice.kerb_profile(grid, states, center, u, aisle, band)
+        found = row_lattice.two_car_offset(runs, walls, vehicle.length)
+        if found is not None:
+            offset, cars = found
+            if not _kerb_between(grid, states, center, u, sides[0], vehicle, cars):
+                return None
+        else:
+            end = row_lattice.wall_end_offset(runs, walls, vehicle.length)
+            if end is None:
+                return None
+            offset, cars = end[0], (end[1],)
         # A car parked along the kerb has the aisle beside it; the last car
         # of a row parked square to a wall has the next car of that row.
-        if not _aisle_beside(grid, states, center, u, aisle, car, band[1], offset):
+        if not all(_aisle_beside(grid, states, center, u, aisle, car, band[1], offset) for car in cars):
             return None
     if offset is None or abs(offset) > WALL_END_SNAP_M:
         return None
@@ -454,15 +469,25 @@ def _ends_beside_aisle(grid: OccupancyGrid, states: np.ndarray, candidate: SlotC
 
 def _long_kerb(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, kerb_side: np.ndarray, vehicle: VehicleSpec) -> bool:
     """Occupied structure beside the car on the kerb side, unbroken for KERB_MIN_LENGTH_M."""
+    return bool(_kerb_seen(grid, states, center, u, kerb_side, vehicle, -KERB_MIN_LENGTH_M / 2, KERB_MIN_LENGTH_M / 2).all())
+
+
+def _kerb_between(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, kerb_side: np.ndarray, vehicle: VehicleSpec, cars: tuple[tuple[float, float], tuple[float, float]]) -> bool:
+    """The kerb runs on from one car to the other: no opening between them that would not be a bay."""
+    return bool(_kerb_seen(grid, states, center, u, kerb_side, vehicle, cars[0][1], cars[1][0]).mean() >= KERB_BETWEEN_COVERAGE)
+
+
+def _kerb_seen(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, kerb_side: np.ndarray, vehicle: VehicleSpec, first: float, last: float) -> np.ndarray:
+    """For each step from ``first`` to ``last`` along the kerb, whether structure stands beside the row."""
     half_w = vehicle.width / 2
-    along = np.arange(-KERB_MIN_LENGTH_M / 2, KERB_MIN_LENGTH_M / 2 + 1e-9, 0.15)
+    along = np.arange(first, last + 1e-9, 0.15)
     across = np.arange(half_w, half_w + KERB_SEARCH_M + SIDE_CLEARANCE_M + 0.3, 0.15)
     points = center + along[:, None, None] * u + across[None, :, None] * kerb_side
     rows, cols = grid.to_cell(points[..., 0], points[..., 1])
     inside = (rows >= 0) & (rows < grid.shape[0]) & (cols >= 0) & (cols < grid.shape[1])
     hit = np.zeros(rows.shape, dtype=bool)
     hit[inside] = states[rows[inside], cols[inside]] == OCCUPIED
-    return bool(hit.any(axis=1).all())
+    return hit.any(axis=1)
 
 
 def _place_in_run(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, axes: list[float], vehicle: VehicleSpec, candidate: SlotCandidate, max_unknown: float) -> SlotCandidate | None:
@@ -489,21 +514,39 @@ def _place_in_run(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray,
     rows = row_lattice.row_candidates(u, axes)
     if kerb is not None:
         rows = [kerb] + rows
+    probe = (-half_l - 0.8, half_l - 0.3), (-half_l - 4.0, -half_l - 3.2)
     for index, r in enumerate(rows):
-        cars = row_lattice.car_centres(grid, states, edge_dir, center, u, r, (-half_l - 0.8, half_l - 0.3), (-half_l - 4.0, -half_l - 3.2))
+        across = abs(float(r @ v))
+        cars = row_lattice.car_centres(grid, states, edge_dir, center, u, r, across, *probe)
         if cars is None:
             continue
-        across = abs(float(r @ v))
         count = len(row_lattice.whole_cars(cars, across))
-        if kerb is not None and index == 0 and count >= row_lattice.MIN_LATTICE_CARS:
+        if kerb is not None and index == 0:
             best = (count, r, cars, across)
             break
         if best is None or count > best[0]:
             best = (count, r, cars, across)
-    if best is None:
-        return None
-    _, r, cars, across = best
-    offset = row_lattice.snap_to_row(cars, across, vehicle.width)
+    offset = None
+    if best is not None:
+        _, r, cars, across = best
+        offset = row_lattice.snap_to_row(cars, across, vehicle.width)
+        if offset is None:
+            for end, _ in _row_ends(grid, states, center, u, r, half_l + SIDE_CLEARANCE_M):
+                offset = row_lattice.row_end_offset(cars, across, vehicle.width, end)
+                if offset is not None:
+                    break
+    else:
+        # At a row end the back often steps (kerb, then a wall further back)
+        # and no line fits it; the row is then taken square to the bay, and
+        # ``_row_ends`` requires the back to be square to it too.
+        r = kerb if kerb is not None else v
+        across = abs(float(r @ v))
+        ends = _row_ends(grid, states, center, u, r, half_l + SIDE_CLEARANCE_M)
+        cars = row_lattice.car_centres(grid, states, edge_dir, center, u, r, across, *probe, min_cars=1) if ends else None
+        for end, back_to in ends if cars else ():
+            offset = row_lattice.last_car_offset(cars, across, vehicle.width, end, back_to)
+            if offset is not None:
+                break
     if offset is None:
         return None
     placed = center + offset * r
@@ -551,6 +594,53 @@ def _kerb_row_direction(grid: OccupancyGrid, states: np.ndarray, center: np.ndar
         return None
     direction = v + slope * u
     return direction / np.linalg.norm(direction)
+
+
+def _row_ends(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, r: np.ndarray, start: float) -> list[tuple[float, float]]:
+    """Where the row around ``center`` is seen to end, as up to two (offset of the end, offset the kerb is seen back to), signed along ``r``.
+
+    Walking along the back of the bay, the row ends where its kerb stops and
+    the ground beyond is seen free. An end that was not seen is no end, nor
+    is a wall across the row: the space between the last bay and a side wall
+    can be room to turn (MetaDrive lots 110 and 118).
+    """
+    def cells(ts: np.ndarray, us: np.ndarray) -> np.ndarray:
+        points = center + ts[:, None, None] * r + us[None, :, None] * u
+        rows, cols = grid.to_cell(points[..., 0], points[..., 1])
+        inside = (rows >= 0) & (rows < grid.shape[0]) & (cols >= 0) & (cols < grid.shape[1])
+        out = np.full(rows.shape, UNKNOWN, dtype=np.uint8)
+        out[inside] = states[rows[inside], cols[inside]]
+        return out
+
+    depth = np.arange(start - 0.3, start + NEAR_BACK_M + 0.3, 0.1)
+    here = (cells(np.arange(-0.5, 0.51, 0.1), depth) == OCCUPIED)
+    if here.any(axis=1).mean() < 0.8:
+        return []
+    back_depth = depth[np.argmax(here, axis=1)[here.any(axis=1)]]
+    if np.ptp(back_depth) > ROW_END_BACK_SPREAD_M:
+        return []  # an angled row: its kerb runs away from the line walked below
+    kerb = float(np.median(back_depth))
+    steps = np.arange(0.0, ROW_END_SEARCH_M, 0.1)
+    lines = {side: cells(steps * side, np.arange(kerb - 0.2, kerb + 0.26, 0.1)) for side in (1.0, -1.0)}
+    ends = []
+    for side in (1.0, -1.0):
+        ts, back = steps * side, lines[side]
+        stops = (back != OCCUPIED).all(axis=1)
+        gone = [index for index in range(len(ts) - ROW_END_GAP_STEPS) if stops[index:index + ROW_END_GAP_STEPS].all()]
+        if not gone or (back[gone[0]:gone[0] + ROW_END_GAP_STEPS] == FREE).mean() < ROW_END_SEEN_FREE:
+            continue
+        # A pillar can stand just past the end of the kerb (9027): then the
+        # row ends at the gap before it, not behind the pillar.
+        before = range(max(0, gone[0] - ROW_END_PILLAR_STEPS), gone[0])
+        end = next((index for index in before if stops[index:index + 2].all()), gone[0])
+        # Or it stands against the kerb (12167): nothing in a free bay reaches
+        # out in front of its kerb, so the first thing that does ends the row.
+        proud = (cells(ts[:end + 1], np.arange(kerb - 0.35, kerb - 0.2, 0.05)) == OCCUPIED).any(axis=1)
+        end = int(np.argmax(proud)) if proud.any() else end
+        missing = (lines[-side] != OCCUPIED).all(axis=1)
+        missing = missing[:-1] & missing[1:]
+        ends.append((float(ts[end]), float(-side * steps[int(np.argmax(missing)) if missing.any() else -1])))
+    return ends
 
 
 def _back_close_behind(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, start: float, half_w: float) -> bool:
