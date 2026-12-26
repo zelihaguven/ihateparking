@@ -26,16 +26,19 @@
 <div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
 
 <div id="places" role="group" aria-label="Where to"></div>
-<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="watch">Let my code park it</button></div>
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="watch">Let my code park it</button></div>
 <button id="help">I give up. You park it.</button>
 <div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
 
 <div id="stick" role="application" aria-label="Joystick: push up to go, down to back up, sideways to steer"><i></i></div>
 
+<div id="lobby"><p id="waiting" role="status"></p><button id="invite">Race a friend</button></div>
+<section id="result"><b id="place"></b><ol id="table"></ol><footer><button id="rematch">Race again</button><button id="park">Now park it</button></footer></section>
+
 <section id="end">
   <div><b>You</b><p id="you"></p></div>
   <div><b>My code</b><p id="code"></p></div>
-  <footer><button id="again">Again</button><button id="share">Share</button></footer>
+  <footer><button id="again">Again</button><button id="share">Share</button><button id="race2">Race</button></footer>
 </section>
 
 <dialog id="about">
@@ -49,6 +52,7 @@
   <p>In my last test on 100 new car parks it parked correctly in 99, never in a wrong place, and hit nothing. In the other one it did not park. All in simulation, so please keep driving your real car yourself.</p>
   <p>You get some help: the free spaces are marked for you. My code has to find them. I picked streets that are awkward for people and that my code handles well.</p>
   <p>This page runs a JavaScript version of my Python code. It parks, it does not drive in traffic. One thing is easier here: the car always knows its exact position.</p>
+  <p>In a race the empty seats go to drivers made by me: Abi, Teyze and Kurye. When other people are in the race, only the positions of the cars travel between you, over a free public message service.</p>
   <footer><a href="https://github.com/zelihaguven/ihateparking">See the code on GitHub</a><button id="close">Back to the game</button></footer>
 </dialog>
 
