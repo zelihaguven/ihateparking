@@ -25,6 +25,7 @@ python3 -m http.server --directory game 8000
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `sound.js`, `sound/` | What you hear: engine, traffic, horns, rain, all from CC0 recordings ([list](sound/README.md)) |
 | `lib/`, `fonts/` | three.js and its GLTFLoader (MIT), Anton and Archivo (OFL) |
 
 The parking is a JavaScript port of the Python stack. `tests/test_game_port.py` gives both the same
@@ -36,6 +37,7 @@ the space and at most 22° crooked. The Python missions ask for 80% and 15°.
 The houses and cars are modelled by Python scripts in Blender. The night light is worked out once there and stored in
 each house's texture, so the browser only has to draw it. To make them again: `pip install bpy pillow numpy fonttools`, then
 `python tools/game_art/buildings.py OUT FONT.ttf`, `cars.py OUT` and `ground.py OUT`.
+The sounds are cut by `python tools/game_art/sounds.py RECORDINGS game/sound`.
 
 What differs from the Python missions:
 
