@@ -12,7 +12,7 @@
 
 ### [Play: drive to Taksim, then try to park](https://ihateparking.dumpzgo.com)
 
-[![A pink car crosses the Galata Bridge at night, bumps a parked car near Taksim, and the algorithm takes over and parks it](assets/game.gif)](https://ihateparking.dumpzgo.com)
+[![A pink car slips through traffic in Istanbul at night, a taxi takes one of the two free spaces, and the algorithm takes over and parks in the other](assets/game.webp)](https://ihateparking.dumpzgo.com)
 
 I hate parking, so I taught a car to do it. Drive through Istanbul at night, then find a space
 before the clock runs out. Or give up, and my code parks the car from wherever you left it.
