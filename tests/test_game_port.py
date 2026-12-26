@@ -15,7 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 pytest.importorskip("scipy")
 
-from ihateparking import row_lattice, slot_detector  # noqa: E402
 from ihateparking.lidar import scan  # noqa: E402
 from ihateparking.occupancy_map import MapWorld, OccupancyGrid  # noqa: E402
 from ihateparking.planner import HybridAStar, PlannerConfig  # noqa: E402
@@ -52,15 +51,9 @@ def mapped(seed: int, scenario: str):
 JS_MAP = "const g=new S.Grid(X.start.x,X.start.y);X.scans.forEach(s=>g.integrate(s));"
 
 
-@pytest.mark.parametrize("seed,scenario", [(6001, "mixed"), (6003, "mixed"), (6007, "mixed"), (6016, "mixed"), (9001, "parallel"), (9004, "parallel")])
-def test_same_map_same_bays_same_plan(seed, scenario, monkeypatch):
-    # The game's copy does not have the newer rules yet (row ends, two-car
-    # runs, rival bay widths, axis from the neighbours' sides only): it is
-    # compared with the detector without them.
-    monkeypatch.setattr(slot_detector, "_row_ends", lambda *args: [])
-    monkeypatch.setattr(row_lattice, "two_car_offset", lambda *args: None)
-    monkeypatch.setattr(row_lattice, "_has_rival", lambda *args: False)
-    monkeypatch.setattr(slot_detector, "NEIGHBOUR_SIDE_ALIGNMENT", math.pi / 2)
+# 6004 and 6006 have a bay at the end of a row, 9001 one between two parallel cars.
+@pytest.mark.parametrize("seed,scenario", [(6001, "mixed"), (6004, "mixed"), (6006, "mixed"), (6003, "mixed"), (6007, "mixed"), (6016, "mixed"), (9001, "parallel"), (9004, "parallel")])
+def test_same_map_same_bays_same_plan(seed, scenario):
     lot, grid, scans = mapped(seed, scenario)
     slots = {t: detect_slots(grid, lot.vehicle, tentative=t) for t in (False, True)}
     start = {"x": lot.start.x, "y": lot.start.y, "yaw": lot.start.yaw}

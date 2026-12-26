@@ -369,8 +369,7 @@ False detections of the old rules, also on master, now fixed:
   end face and an oblique kerb turned it by 15 deg. Only edges that run along the bay count now.
   Axis error on whole-lot maps: 95% 6.9 -> 3.8 deg, worst 12.3 -> 5.7 deg.
 
-Open: 9027, 6001 and 16066 end with "no reachable frontier" (no way out of a tight spot). The
-browser game's copy of the detector does not have the new rules.
+Open: 9027, 6001 and 16066 end with "no reachable frontier" (no way out of a tight spot).
 
 ## Next steps
 

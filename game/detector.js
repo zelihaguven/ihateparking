@@ -154,10 +154,9 @@ function edgeAngles(g, c, u, v, alongs, acrosses) { const out = []; for (const b
 function refine(g, s) {
   if (s.row !== 'side_by_side') { const p = centreEnds(g, s); return p && endsBesideAisle(g, p) ? p : null; }
   let u = vec(s.yaw), v = [-u[1], u[0]], c = s.center;
-  const al = arange(-HL, HL, 0.15), ac = arange(HALF_W, HALF_W + FLANK, 0.15), angles = [...edgeAngles(g, c, u, v, al, ac), ...edgeAngles(g, c, u, neg(v), al, ac)];
+  const al = arange(-HL, HL, 0.15), ac = arange(HALF_W, HALF_W + FLANK, 0.15), angles = [...edgeAngles(g, c, u, v, al, ac), ...edgeAngles(g, c, u, neg(v), al, ac)].filter(a => abs(wrap(2 * (a - s.yaw))) <= rad(50)); // the neighbours' sides, not their ends or the kerb
   if (angles.length < 8) return null;
   const mean = meanAxis(angles), yaw = abs(wrap(mean - s.yaw)) <= PI / 2 ? mean : mean + PI;
-  if (abs(wrap(yaw - s.yaw)) > rad(25)) return null;
   u = vec(yaw); v = [-u[1], u[0]];
   const side = (d, reach) => freeRun(g, c, d, u, HW, reach, HL - SIDE); let left = side(v, FLANK + SIDE), right = side(neg(v), FLANK + SIDE);
   if (left === null && right !== null) left = side(v, 2.5); else if (right === null && left !== null) right = side(neg(v), 2.5);
@@ -203,13 +202,18 @@ function placeInRun(g, s) {
   let best = null;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i], cars = carOutlines(g, c, u, r); if (!cars) continue;
-    const across = abs(dot(r, v)), count = wholeCars(cars, across).length;
-    if (kerb && i === 0 && count >= 4) { best = { count, r, cars, across }; break; }
+    const across = abs(dot(r, v)), count = wholeCars(cars, across).length; if (count < 4) continue;
+    if (kerb && i === 0) { best = { count, r, cars, across }; break; }
     if (!best || count > best.count) best = { count, r, cars, across };
   }
-  if (!best) return null;
-  const off = snapToRow(best.cars, best.across); if (off === null) return null;
-  const p = add(c, off, best.r);
+  let off = null, r = best ? best.r : kerb || v;
+  if (best) { off = snapToRow(best.cars, best.across); if (off === null) for (const [end] of rowEnds(g, c, u, r)) if ((off = rowEnd(best.cars, best.across, end)) !== null) break; }
+  else { // too few cars for a lattice: the last car of the row and the seen end of its kerb
+    const across = abs(dot(r, v)), ends = rowEnds(g, c, u, r), cars = ends.length ? carOutlines(g, c, u, r) : null;
+    if (cars && wholeCars(cars, across).length) for (const [end, back] of ends) if ((off = lastCar(cars, across, end, back)) !== null) break;
+  }
+  if (off === null) return null;
+  const p = add(c, off, r);
   if (!clear(g, p, yaw, HALF_L, HALF_W) || !backClose(g, p, u)) return null;
   return slot(pullIn(g, p, u), yaw, s.row, s.score);
 }
@@ -229,6 +233,24 @@ function backClose(g, c, u) {
   const v = [-u[1], u[0]]; let n = 0, hit = 0;
   for (const b of arange(-HW, HW + 1e-9, 0.5)) { n++; for (const d of arange(HALF_L, HALF_L + 0.6 + 1e-9, 0.1)) if (at(g, local(c, d, u, b, v)) === OCCUPIED) { hit++; break; } }
   return hit / n >= 0.25;
+}
+
+/* Where the row is seen to end: its kerb stops and the ground beyond is seen free. [end, kerb seen back to], along r. */
+function rowEnds(g, c, u, r) {
+  const steps = (n, f) => Array.from({ length: n }, (_, i) => f(i)), cells = (ts, us) => ts.map(t => us.map(d => Math.max(0, at(g, local(c, t, r, d, u)))));
+  const depth = steps(12, i => HALF_L - 0.3 + i * 0.1), back = cells(steps(11, i => -0.5 + i * 0.1), depth).map(l => l.indexOf(OCCUPIED)).filter(i => i >= 0).map(i => depth[i]);
+  if (back.length / 11 < 0.8 || Math.max(...back) - Math.min(...back) > 0.25) return []; // no kerb here, or an angled row
+  const kerb = median(back), line = steps(5, i => kerb - 0.2 + i * 0.1), n = 90, GAP = 8, ends = [];
+  const lines = { 1: cells(steps(n, i => i * 0.1), line), [-1]: cells(steps(n, i => -i * 0.1), line) }, empty = l => !l.includes(OCCUPIED);
+  for (const sg of [1, -1]) {
+    const stops = lines[sg].map(empty); let gone = -1; for (let i = 0; i < n - GAP && gone < 0; i++) if (stops.slice(i, i + GAP).every(x => x)) gone = i;
+    if (gone < 0 || lines[sg].slice(gone, gone + GAP).flat().filter(x => x === FREE).length / (GAP * line.length) < 0.6) continue;
+    let end = gone; for (let i = Math.max(0, gone - 12); i < gone; i++) if (stops[i] && stops[i + 1]) { end = i; break; } // a gap and a pillar
+    const proud = cells(steps(end + 1, i => sg * i * 0.1), [kerb - 0.35, kerb - 0.3, kerb - 0.25]).findIndex(l => l.includes(OCCUPIED)); if (proud >= 0) end = proud; // a pillar against the kerb
+    const other = lines[-sg].map(empty); let miss = -1; for (let i = 0; i < n - 1 && miss < 0; i++) if (other[i] && other[i + 1]) miss = i;
+    ends.push([sg * end * 0.1, -sg * (miss < 0 ? n - 1 : miss) * 0.1]);
+  }
+  return ends;
 }
 
 /* ---------- row lattice: bays repeat, and the parked cars show the pitch ---------- */
@@ -262,8 +284,35 @@ function snapToRow(cars, across) {
   const b = last(behind), a = first(ahead); if (!b[2] || !a[2] || !isWhole(b, across) || !isWhole(a, across)) return null;
   const whole = wholeCars(cars, across), fit = lattice(whole, 2.45, 2.95, 4); if (!fit) return null;
   const bay = fit.phase + pyround(-fit.phase / fit.width) * fit.width; if (!(Math.min(...whole) < bay && bay < Math.max(...whole))) return null;
+  if (hasRival(whole, bay)) return null;
   const m = HW - 0.1; if (bay - m < b[1] * across || bay + m > a[0] * across) return null;
   return abs(bay / across) <= 1.5 ? bay / across : null;
+}
+/* Another bay width that fits the cars almost as well and puts the bay elsewhere: nothing says which is right. */
+function hasRival(x, bay) {
+  const all = Array.from(arange(2.45, 2.95 + 1e-9, 0.005), w => {
+    let re = 0, im = 0; for (const q of x) { re += cos(2 * PI * q / w); im += sin(2 * PI * q / w); }
+    const phase = atan2(im, re) / (2 * PI) * w; return [hyp(re, im) / x.length, abs(phase + pyround((bay - phase) / w) * w - bay)];
+  }), best = Math.max(...all.map(a => a[0]));
+  return all.some(a => a[1] > 0.5 && a[0] > best - 0.15);
+}
+/* The outlines before the row's end, mirrored so that the end is ahead, if the way to it is empty. */
+function beforeEnd(cars, across, side, end) {
+  if (across < cos(rad(10))) return null;
+  const inside = cars.map(k => side > 0 ? k : [-k[1], -k[0], k[2]]).filter(k => k[0] < end - 0.1); if (!inside.length || inside.some(k => k[1] >= 0)) return null;
+  const l = last(inside); return l[2] && isWhole(l, across) ? inside : null;
+}
+function rowEnd(cars, across, signed) { // the bay next to the last car, placed by the lattice, whole before the end
+  const side = signed < 0 ? -1 : 1, end = abs(signed), b = beforeEnd(cars, across, side, end); if (!b) return null;
+  const l = last(b), fit = lattice(wholeCars(b, across), 2.45, 2.95, 4); if (!fit) return null;
+  const bay = fit.phase + pyround(-fit.phase / fit.width) * fit.width;
+  if (bay - (l[0] + l[1]) / 2 * across > 1.5 * fit.width || bay - HW + 0.1 < l[1] * across || bay + fit.width / 2 > end * across + 0.1) return null;
+  return abs(bay / across) <= 1.5 ? side * bay / across : null;
+}
+function lastCar(cars, across, signed, back) { // the same with too few cars for a lattice: a whole bay must fit
+  const side = signed < 0 ? -1 : 1, end = abs(signed), b = beforeEnd(cars, across, side, end); if (!b) return null;
+  const l = last(b); if (end - l[1] < 2.7 || side * back > l[1] + 0.3) return null;
+  const bay = Math.min((l[0] + l[1]) / 2 + 2.7, end - HW - 0.1); return abs(bay) <= 1.5 ? side * bay : null;
 }
 function lattice(x, lo, hi, minCars) {
   if (x.length < minCars) return null;
@@ -277,11 +326,13 @@ function alongKerb(g, s) {
   const p = centreEnds(g, s), yaw = p.yaw, u = vec(yaw), v = [-u[1], u[0]], c = p.center, reach = KERB + SIDE + 0.3, span = HL - SIDE;
   const sides = [v, neg(v)].filter(d => freeRun(g, c, d, u, HW, reach, span) !== null); if (sides.length !== 1) return null;
   const kerb = sides[0], aisle = neg(kerb);
-  for (const a of arange(-3.5, 3.5 + 1e-9, 0.15)) { let on = false; for (const b of arange(HW, HW + KERB + SIDE + 0.3, 0.15)) if (at(g, local(c, a, u, b, kerb)) === OCCUPIED) { on = true; break; } if (!on) return null; }
+  const kerbSeen = (a0, a1) => Array.from(arange(a0, a1 + 1e-9, 0.15), a => { for (const b of arange(HW, HW + KERB + SIDE + 0.3, 0.15)) if (at(g, local(c, a, u, b, kerb)) === OCCUPIED) return true; return false; });
+  if (!kerbSeen(-3.5, 3.5).every(x => x)) return null;
   const band = [-HW + 0.2, HW + 0.6], { runs, walls } = kerbProfile(g, c, u, aisle, band); let off = kerbSlot(runs);
   if (off === null) {
-    const f = wallEnd(runs, walls); if (!f) return null; off = f.off; const car = f.car, al = off < car[0] ? [car[0], car[1] + 2] : [car[0] - 2, car[1]];
-    if (freeShare(g, c, u, aisle, al, [band[1], band[1] + 2.5]) < 0.8) return null;
+    const two = twoCars(runs, walls), f = two || wallEnd(runs, walls); if (!f) return null; off = f.off;
+    if (two) { const seen = kerbSeen(two.cars[0][1], two.cars[1][0]); if (seen.filter(x => x).length / seen.length < 0.95) return null; }
+    for (const car of f.cars) if (freeShare(g, c, u, aisle, off < car[0] ? [car[0], car[1] + 2] : [car[0] - 2, car[1]], [band[1], band[1] + 2.5]) < 0.8) return null;
   }
   if (abs(off) > 6) return null;
   const q = add(c, off, u); return clear(g, q, yaw, HALF_L, HW + 0.1) ? slot(q, yaw, p.row, p.score) : null;
@@ -307,12 +358,20 @@ function kerbSlot(runs) {
   const bay = fit.phase + pyround(-fit.phase / fit.width) * fit.width; if (!(Math.min(...whole) < bay && bay < Math.max(...whole)) || abs(bay) > 3.5) return null;
   const h = HL - 0.1; return runs.some(r => r[0] < bay + h && bay - h < r[1]) ? null : bay;
 }
+/* Two parked cars with nothing between them, at a distance that fits only one number of bays. */
+function twoCars(runs, walls) {
+  const behind = runs.filter(r => r[1] < 0), ahead = runs.filter(r => r[0] > 0); if (!behind.length || !ahead.length || behind.length + ahead.length !== runs.length) return null;
+  const cars = [last(behind), first(ahead)]; if (cars.some(r => walls.includes(r) || !carLong(r))) return null;
+  const [a, b] = cars.map(r => (r[0] + r[1]) / 2), n = Math.ceil((b - a) / 7.2); if (n !== Math.floor((b - a) / 6) || n < 2) return null;
+  const length = (b - a) / n, bay = a + clamp(pyround(-a / length), 1, n - 1) * length;
+  return abs(bay) > 3.5 || bay - HL < cars[0][1] - 0.1 || bay + HL > cars[1][0] + 0.1 ? null : { off: bay, cars };
+}
 function wallEnd(runs, walls) {
   const behind = runs.filter(r => r[1] < 0), ahead = runs.filter(r => r[0] > 0); if (!behind.length || !ahead.length) return null;
   const b = last(behind), a = first(ahead), car = r => !walls.includes(r) && carLong(r); let wall, k, to;
   if (walls.includes(b) && car(a)) [wall, k, to] = [b[1], a, -1]; else if (walls.includes(a) && car(b)) [wall, k, to] = [a[0], b, 1]; else return null;
   const end = to < 0 ? k[0] : k[1]; if (abs(end - wall) < VEHICLE.length + 1.2) return null;
-  const h = HL + 0.6, lim = [wall - to * h, end + to * h].sort((x, y) => x - y); return { off: clamp((k[0] + k[1]) / 2 + to * 6.6, lim[0], lim[1]), car: k };
+  const h = HL + 0.6, lim = [wall - to * h, end + to * h].sort((x, y) => x - y); return { off: clamp((k[0] + k[1]) / 2 + to * 6.6, lim[0], lim[1]), cars: [k] };
 }
 const D = { detect, headings, goalPose, near };
 if (typeof module !== 'undefined') module.exports = D; else root.Detector = D;

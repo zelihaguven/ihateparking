@@ -30,6 +30,7 @@ class Brain {
   }
   go(mode, pl, message, margin = mode === 'park' ? PARK_MARGIN : EXPLORE_MARGIN) { this.margin = margin; this.mode = mode; this.plan = pl; this.message = message; return { mode, plan: pl, message, target: mode === 'park' ? this.target : null }; }
   decide(p, t) {
+    this.grid.recentre();
     const { grid } = this, states = grid.states(), seen = new MapWorld(grid, PARK_MARGIN, true, states), hopeful = new MapWorld(grid, EXPLORE_MARGIN, false, states), full = hopeful.withMargin(PARK_MARGIN);
     this.target = null;
     if (full.collides(p) && this.escapes < 3) {
@@ -45,7 +46,7 @@ class Brain {
       let best = null;
       for (const h of D.headings(bay)) {
         const goal = D.goalPose(bay, h); if (seen.collides(goal)) continue;
-        const pl = plan(seen, p, goal, PARK_PLANNER); if (!pl) continue;
+        const pl = plan(seen, p, goal, PARK_PLANNER, best && best.exact ? best.cost : Infinity); if (!pl) continue;
         const end = pl.poses[pl.poses.length - 1]; if (dist(end, goal) > 0.25 || Math.abs(wrap(end.yaw - goal.yaw)) > rad(5)) continue;
         if (!best || (pl.exact && !best.exact) || (pl.exact === best.exact && pl.cost < best.cost)) best = pl;
       }
