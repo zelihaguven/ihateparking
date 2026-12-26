@@ -3,8 +3,9 @@ if (typeof importScripts === 'function' && !self.Brain) importScripts('stack.js'
 function carComputer(send) {
   let world, brain, id, n;
   return m => {
-    if (m.type === 'new') { world = new Stack.TrueWorld({ obstacles: m.obstacles }); brain = new Brain(m.pose); id = m.id; n = 0; return; }
+    if (m.type === 'new') { world = new Stack.TrueWorld(m); brain = new Brain(m.pose); id = m.id; n = 0; return; }
     if (m.id !== id) return;
+    if (m.type === 'street') { world = new Stack.TrueWorld(m); brain = new Brain(m.pose); return; } // somebody parked: look again from here
     if (m.type === 'scan') {
       const s = Stack.lidarScan(world, m.pose), dots = []; brain.see(s);
       for (let i = 0; i < s.ranges.length; i += 4) if (s.hits[i]) dots.push(s.ox + Math.cos(s.angles[i]) * s.ranges[i], s.oy + Math.sin(s.angles[i]) * s.ranges[i]);

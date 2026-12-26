@@ -1,6 +1,7 @@
 /* The game: driving, traffic, the clock and the score. The parking itself is in brain.js, the picture in city.js. */
 import * as T from 'three';
 import { C, PLAZA, PLACES, JUNCTION, route, main, cut, take, go as follow, forget, car as makeCar, put, city, street, softDot } from './city.js';
+import { load, rainfall, reflect, ripple, surroundings, wetter } from './look.js';
 const { Stack, Streets, judge, carComputer } = window, { drive, dist, clamp, wrap, VEHICLE, RES, N } = Stack, { sin, cos, abs, sign, min, max, round, PI } = Math;
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, DT = 0.05, SECONDS = 75, FAST = 25, TURBO = 34; // m/s
 let S_STREET, S_JUNCTION, S_AGAIN, town, place_ = 0;
@@ -15,17 +16,20 @@ try { const w = new Worker('worker.js'), sent = []; let alive = false; w.onmessa
 /* ---------- picture ---------- */
 const gl = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }), scene = new T.Scene(), eye = new T.PerspectiveCamera(40, 1, 0.3, 1300), eye2 = eye.clone();
 gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.35;
-scene.fog = new T.Fog(C.sky, 60, 260); scene.add(new T.HemisphereLight('#a18df0', '#372a68', 2.3));
+scene.fog = new T.Fog(C.sky, 60, 260); scene.add(new T.HemisphereLight('#7f86d8', '#3a2440', 1.5));
 const moon = new T.DirectionalLight('#9b8cff', 1.1); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, far: 120 }); moon.shadow.normalBias = 0.04; scene.add(moon, moon.target);
+await Promise.all([load(p => { $('where').textContent = `Loading ${Math.round(p * 100)}%`; }), ...['TAKSİM BEŞİKTAŞ KADIKÖY', 'I HATE'].map(t => document.fonts.load('40px Anton', t).catch(() => {}))]).catch(e => { $('where').textContent = 'Could not load. Please reload'; throw e; });
 const pink = makeCar(C.pink, { mine: true }), body = new T.Group(); body.add(pink); scene.add(body);
 const beams = [-0.6, 0.6].map(z => { const s = new T.SpotLight('#ffeccb', 700, 42, 0.42, 0.75, 1.5); s.position.set(2.3, 0.95, z); s.target.position.set(16, -0.6, z * 3.4); body.add(s, s.target); return s; }); beams[0].castShadow = true; beams[0].shadow.mapSize.set(1024, 1024); beams[0].shadow.normalBias = 0.05;
-const halo = new T.SpotLight('#ffd3e4', 150, 16, 0.55, 0.9, 1.6); halo.position.set(0, 9, 0); halo.target = pink; body.add(halo);
+const halo = new T.SpotLight('#ffd3e4', 60, 16, 0.55, 0.9, 1.6); halo.position.set(0, 9, 0); halo.target = pink; body.add(halo);
 let block; const ground = (material, l, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(l, w), material); m.rotation.x = -PI / 2; m.position.y = h; return m; };
 // what the code knows: free ground softly lit, everything it has hit in blue-green
 const mapBytes = new Uint8Array(N * N * 4), mapTexture = new T.DataTexture(mapBytes, N, N), known = ground(new T.MeshBasicMaterial({ map: mapTexture, transparent: true, depthWrite: false, toneMapped: false }), N * RES, N * RES, 0.17); known.visible = false; scene.add(known);
 const points = new T.InstancedMesh(new T.SphereGeometry(0.085, 6, 5), new T.MeshBasicMaterial({ color: C.cyan, toneMapped: false }), 240), dashes = new T.InstancedMesh(new T.BoxGeometry(0.5, 0.03, 0.2), new T.MeshBasicMaterial({ color: '#fff', toneMapped: false }), 160), M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), ONE = new T.Vector3(1, 1, 1); points.frustumCulled = dashes.frustumCulled = false; scene.add(points, dashes);
 const goal = new T.Group(); { const m = new T.MeshBasicMaterial({ color: C.cyan, toneMapped: false }); for (const [l, w, x, z] of [[5, 0.18, 0, 1.2], [5, 0.18, 0, -1.2], [0.18, 2.4, 2.5, 0], [0.18, 2.4, -2.5, 0]]) { const g = ground(m, l, w, 0.2); g.position.x = x; g.position.z = z; goal.add(g); } goal.add(ground(new T.MeshBasicMaterial({ color: C.cyan, transparent: true, opacity: 0.25, depthWrite: false }), 5, 2.4, 0.19)); } scene.add(goal); const free = [0, 1, 2, 3].map(() => { const g = goal.clone(); scene.add(g); return g; });
 const sparks = Array.from({ length: 14 }, () => { const m = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 0.16), new T.MeshBasicMaterial({ color: '#ffd3e4', toneMapped: false })); m.v = new T.Vector3(); m.life = 0; m.visible = false; scene.add(m); return m; });
+
+const rain = rainfall(); scene.add(rain);
 
 /* ---------- traffic ---------- */
 const traffic = [];
@@ -76,32 +80,49 @@ const MESSAGES = [[() => `We are in ${PLACES[place_].name}. Where are you?`, 'It
 let phoneTimer; function phone(text) { $('message').textContent = text; $('phone').classList.add('on'); ping(); clearTimeout(phoneTimer); phoneTimer = setTimeout(() => $('phone').classList.remove('on'), 4200); }
 let shoutTimer; function shout(text, ms = 2000) { const e = $('shout'); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => e.classList.remove('on'), ms); }
 function travel(k) { // build the city for one of the routes
-  place_ = k; follow(k); if (town) forget(town); town = city(scene); S_STREET = route.sOf(1); S_JUNCTION = route.sOf(JUNCTION); S_AGAIN = route.sOf(PLAZA.x + 45); leave();
+  place_ = k; follow(k); if (town) forget(town); town = city(scene); S_STREET = route.sOf(1); S_JUNCTION = route.sOf(JUNCTION); S_AGAIN = route.sOf(PLAZA.x + 45); leave(); shot = false;
   $('where').textContent = `Drive to ${PLACES[k].name}`; document.querySelectorAll('#places button').forEach((b, i) => b.setAttribute('aria-pressed', i === k));
 }
 function build() { // the street for this round
   lot = Streets.street(...Streets.ROUNDS[round_ % Streets.ROUNDS.length]); world = new Stack.TrueWorld(lot);
-  if (block) { scene.remove(block); block.traverse(o => { if (o.isMesh && !o.parent?.isScene && o.material.type === 'MeshLambertMaterial' && o.geometry.type !== 'PlaneGeometry') o.geometry.dispose(); }); } block = street(lot); scene.add(block); block.taxis.forEach(([c]) => { c.visible = false; });
+  if (block) { scene.remove(block); block.traverse(o => { if (o.isMesh && !o.parent?.isScene && o.material.type === 'MeshLambertMaterial' && o.geometry.type !== 'PlaneGeometry') o.geometry.dispose(); }); } block = street(lot); scene.add(block); block.taxis.forEach(([c]) => { c.visible = false; }); rival = null; wetter(lot.rain); rain.visible = !!lot.rain;
 }
 function reset() { id++; speed = steer = clock = codeClock = bumps = still = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; [...traffic, ...parked].forEach(c => { c.near = c.hurt = 0; }); dots = []; you = code = null; parkedYou = quick = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
 function title() { reset(); me = rear({ x: PLAZA.x + 11.5, y: PLAZA.y + 4.6, yaw: 0.16 }); here = route.find(me).s; fill(); show('title'); }
 function road() { wake(); if (phase !== 'title') { reset(); const q = route.at(S_AGAIN, -1.65); me = rear(q); here = S_AGAIN; fill(); snap = true; } show('road'); }
 function arrive() { // the moment the street begins: behind you the traffic closes up
-  show('park'); left = SECONDS + min(near, 20); clock = 0; drove = trip; boosting = false; const gap = shortGap(); phone(gap ? `One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); horn(); arrivedAt = performance.now(); computer();
+  show('park'); left = SECONDS + min(near, 20); clock = 0; drove = trip; boosting = false; const gap = shortGap(); phone(lot.row ? `Nose in or back in. Space: ${lot.bays[0].w.toFixed(1)} m wide. Your car: ${VEHICLE.width} m.` : gap ? `One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); horn(); arrivedAt = performance.now(); computer();
+  if (lot.rival) rival = { ...lot.rival, i: 0, back: false, wait: 0, told: false };
 }
-let arrivedAt = 0;
+let arrivedAt = 0, rival = null;
+/* ---------- a taxi that wants a space too: it comes from the far end and backs in. Stand in its way or in its space and it gives up ---------- */
+const RIVAL_AFTER = 9;
+function stepRival() {
+  const r = rival; if (!r || clock < RIVAL_AFTER) return; const g = block.rival, b = lot.bays[r.bay];
+  if (!r.told) { r.told = true; g.visible = true; shout('That taxi wants your space', 2200); horn(); }
+  if (r.back) { r.i -= 8; if (r.i <= 0) { g.visible = false; rival = null; return; } }
+  else {
+    const j = judge(lot, me), mine = j.bay === b && j.overlap > 0.3, blocked = [6, 14, 24].some(n => overlap(r.way[min(r.way.length - 1, Math.floor(r.i) + n)], me)); if (blocked && !r.wait) horn(); r.wait = blocked ? r.wait + DT : 0;
+    if (mine || r.wait > 5) { r.back = true; shout('It gave up. PARK.', 1800); }
+    else if (!blocked) r.i += (r.i < r.turn - 20 ? 5 : r.i > r.turn && r.i < r.way.length - 6 ? 1.5 : 1) * DT / 0.1;
+    if (r.i >= r.way.length - 1) { Streets.taken(lot); world = new Stack.TrueWorld(lot); rival = null; const p = r.way.at(-1), q = Stack.footprintCentre(p); put(g, q[0], q[1], p.yaw); post({ type: 'street', id, pose: me, obstacles: lot.obstacles, rain: lot.rain }); shout('Taxi took it', 1800); return; }
+  }
+  const k = Math.floor(r.i), a = r.way[k], c = r.way[min(k + 1, r.way.length - 1)], f = r.i - k, p = { x: a.x + (c.x - a.x) * f, y: a.y + (c.y - a.y) * f, yaw: a.yaw + wrap(c.yaw - a.yaw) * f }, q = Stack.footprintCentre(p); r.at = p; put(g, q[0], q[1], p.yaw);
+}
 function shortGap() { // metres between the two cars beside the only free space, or 0 if there are more spaces
   const free = lot.bays.filter(b => !b.occupied), b = free[0]; if (free.length !== 1) return 0;
-  const row = lot.obstacles.filter(o => o.kind === 'car' && abs(o.y - b.y) < 1), ahead = min(...row.filter(o => o.x > b.x).map(o => o.x - o.l / 2)), behind = max(...row.filter(o => o.x < b.x).map(o => o.x + o.l / 2)); return ahead - behind;
+  if (b.kind === 'row') return 0; const row = lot.obstacles.filter(o => o.kind === 'car' && abs(o.y - b.y) < 1), ahead = min(...row.filter(o => o.x > b.x).map(o => o.x - o.l / 2)), behind = max(...row.filter(o => o.x < b.x).map(o => o.x + o.l / 2)); return ahead - behind;
 }
-function computer() { post({ type: 'new', id, pose: me, obstacles: lot.obstacles }); steps = 0; scan(); }
+function computer() { post({ type: 'new', id, pose: me, obstacles: lot.obstacles, rain: lot.rain }); steps = 0; scan(); }
 function straight() { // skip the driving, show the parking
   wake(); reset(); quick = true; me = { ...lot.start }; here = S_STREET; snap = true; arrivedAt = performance.now(); traffic.forEach(c => { c.s = -99; }); computer(); auto(); }
 function auto() { // hands off
+  if (rival) { if (rival.told) rival.back = true; else rival = null; }
   if (phase === 'park') you = { parked: false, time: clock, bumps, pose: { ...me } }; show('auto'); speed = 0; held.clear(); turbo = 4; $('speed').textContent = '4x speed'; caption('Move over.', 'My code has never seen this street.'); known.visible = true; decide({ takeover: true }); }
 const caption = (a, b) => { $('capbig').textContent = a; $('capsmall').textContent = b; };
 function finish() {
   const j = judge(lot, me), run = { parked: kind(j), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps, angle: j.angle, pose: { ...me } };
+  if (rival?.told) rival.back = true; else rival = null;
   if (phase === 'park') { you = run; parkedYou = true; chime(); shout('You parked it!', 1600); show('pause'); setTimeout(() => { if (phase !== 'pause') return; me = { ...lot.start }; snap = true; id++; mapBytes.fill(0); mapTexture.needsUpdate = true; computer(); auto(); caption('My turn.', 'Same street. My code has never seen it.'); }, 1900); return; }
   code = run; plan = null; if (run.parked) chime(); caption(run.parked ? 'Parked.' : 'No safe space.', run.parked ? 'Nothing touched.' : 'So it stopped. Better than scratching someone.'); show('auto'); ended = true; setTimeout(() => { ended = false; if (phase === 'auto') end(); }, 2200);
 }
@@ -144,17 +165,17 @@ function weave(q) {
 function stepHuman() {
   const parking = phase === 'park', ahead = S_STREET + 6 - main.beside(here); if (parking || boost <= 0 || !held.has('turbo')) boosting = false; else if (boost > 0.3) boosting = true;
   const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), fast = top * (go > 0 ? go : 1);
-  if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), (parking ? 11 : 16) * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : boosting ? 11 : speed < 14 ? 7 : 4) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
+  if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), (parking ? 11 : 16) * (lot.rain ? 0.55 : 1) * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : boosting ? 11 : speed < 14 ? 7 : 4) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
   if (speed > top) speed = max(top, speed - 14 * DT); speed = max(speed, -2.4);
   const lock = VEHICLE.maxSteering / (1 + max(0, abs(speed) - 3) * 0.32); let want = turn * lock;
   if (!parking) { // hands off the wheel and the car follows the road; on the wheel it cannot turn across it
     const f = route.find(me, here), off = wrap(me.yaw - f.yaw);
     if (turn) { lane = null; if (abs(off) > 0.5 && off * turn > 0) want = 0; } else if (speed > 0.5) { const wide = route.half(f.s) - 1.4; lane = clamp(lane ?? f.d, -wide, wide); const L = 5 + speed * 0.6, a = route.at(f.s + L, lane); want = clamp(Math.atan2(2 * VEHICLE.wheelbase * sin(wrap(Math.atan2(a.y - me.y, a.x - me.x) - me.yaw)), L), -lock, lock); }
   }
-  const rate = parking ? 2.3 : 1.8; steer += clamp(want - steer, -rate * DT, rate * DT); steer = clamp(steer, -lock, lock);
+  const rate = (parking ? 2.3 : 1.8) * (lot.rain && !parking ? 0.75 : 1); steer += clamp(want - steer, -rate * DT, rate * DT); steer = clamp(steer, -lock, lock);
   let q = drive(me, speed, steer, DT);
   if (parking) {
-    clock += DT; left -= DT; const hit = world.hit(q); if (hit) { bump(hit.ref.kind); speed = 0; } else me = q;
+    clock += DT; left -= DT; const hit = world.hit(q); if (hit) { bump(hit.ref.kind); speed = 0; } else if (rival?.at && !rival.back && overlap(q, rival.at) && !overlap(me, rival.at)) { bump('taxi'); speed = 0; } else me = q; stepRival();
     const j = judge(lot, me); target = j.overlap > 0.3 && !j.bay.occupied ? { center: [j.bay.x, j.bay.y], yaw: j.bay.yaw } : null; still = kind(j) && abs(speed) < 0.05 ? still + DT : 0; if (still > 0.6) return finish();
     if (left <= 0) { shout("Time's up", 1200); return auto(); }
   } else {
@@ -172,7 +193,7 @@ function stepHuman() {
     }
     else weave(q);
     me = q; here = route.find(me, here).s; const pose = Stack.footprintCentre(me);
-    if (!told && route === main && here > S_STREET - 190) { told = 1; const m = MESSAGES[round_ % MESSAGES.length][0]; phone(m.call ? m() : m); }
+    if (!told && route === main && here > S_STREET - 190) { told = 1; const m = MESSAGES[round_ % MESSAGES.length][0]; phone(lot.rain ? 'It is pouring here. Brakes are slow.' : m.call ? m() : m); }
     if (me.x >= 8 && route === main && here > S_JUNCTION) { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
   }
 }
@@ -218,13 +239,14 @@ function resize() { W = innerWidth; H = innerHeight; gl.setPixelRatio(min(sharp,
 function half(e, p, x, y, w, h) { const [cx, cy] = Stack.footprintCentre(p); place(p); e.aspect = w / h; e.fov = 34; e.updateProjectionMatrix(); e.position.set(cx - 13, 17, -cy + sign(cy) * 6); e.lookAt(cx + 0.5, 0, -cy); const drop = h * 0.13; e.setViewOffset(w, h, 0, -drop, w, h); gl.setViewport(x, y, w, h); gl.setScissor(x, y, w, h); gl.render(scene, e); e.clearViewOffset(); }
 
 /* ---------- every frame ---------- */
-let before = 0;
+let before = 0, shot = false, mirrors = true;
+function photograph() { shot = true; const p = main.at(main.from - 60), hidden = [body, known, points, dashes, goal, ...free]; hidden.forEach(o => { o.visible = false; }); town.houses.update({ x: p.x, z: -p.y }, 300); scene.environment?.dispose?.(); scene.environment = surroundings(gl, scene, p.x, 1.6, -p.y).texture; body.visible = true; }
 function frame(now) {
   const real = min(0.1, (now - before) / 1000); before = now; const paused = $('about').open; if (paused || !seen) glide(real, false);
-  slow = real > 0.03 ? slow + 1 : max(0, slow - 1); if (slow > 45 && sharp > 0.8) { slow = 0; sharp = min(sharp, devicePixelRatio || 1) * 0.75; const s = snap; resize(); snap = s; } // slow machine: draw fewer pixels
+  slow = real > 0.03 ? slow + 1 : max(0, slow - 1); if (slow > 45 && mirrors) { slow = 0; mirrors = false; } else if (slow > 45 && sharp > 0.8) { slow = 0; sharp = min(sharp, devicePixelRatio || 1) * 0.75; const s = snap; resize(); snap = s; } // slow machine: draw fewer pixels
   if (!paused) {
     if (hold > 0) hold -= real; const go = hold <= 0; glide(real, go && (phase === 'road' || phase === 'park' || phase === 'auto'));
-    moveTraffic(real);
+    moveTraffic(real); if (rival?.back && phase !== 'park') stepRival();
   }
   const queue = min(1, (now - arrivedAt) / 1300); block.taxis.forEach(([c, x], i) => { c.visible = phase !== 'title' && phase !== 'road'; c.position.x = x - (1 - queue) ** 2 * (26 + i * 9); }); if (phase === 'park' && !paused && Math.random() < real / 7) horn();
   sparks.forEach(s => { if (!s.visible) return; s.life -= real; s.v.y -= 14 * real; s.position.addScaledVector(s.v, real); if (s.life < 0) s.visible = false; });
@@ -235,7 +257,7 @@ function frame(now) {
   if (phase === 'road') { text($('kmh'), String(round(abs(showSpeed) * 3.6))); $('bar').style.scale = `${boost} 1`; $('dash').classList.toggle('ready', boost > 0.3 || boosting); $('dash').classList.toggle('on', boosting); }
   hum();
   if (phase === 'end') { gl.setScissorTest(true); const a = you?.pose || { ...lot.start }; if (W > 620) { half(eye2, a, 0, 0, W / 2, H); half(eye2, code.pose, W / 2, 0, W / 2, H); } else { half(eye2, a, 0, H / 2, W, H / 2); half(eye2, code.pose, 0, 0, W, H / 2); } gl.setScissorTest(false); gl.setViewport(0, 0, W, H); }
-  else { aim(real); place(seen); gl.render(scene, eye); if ($('shout').classList.contains('on')) { const v = at2.copy(body.position).setY(2.6).project(eye), e = $('shout'), w = e.offsetWidth, x = clamp((v.x + 1) / 2 * W - w / 2, 12, max(12, W - w - 12)), y = clamp((1 - v.y) / 2 * H - e.offsetHeight - 26, 150, H); e.style.translate = `${x}px ${y}px`; } }
+  else { aim(real); place(seen); ripple(now / 1000); if (rain.visible) rain.fall(now / 1000, eye.position, cos(me.yaw) * showSpeed, -sin(me.yaw) * showSpeed); if (!shot) photograph(); town.houses.update(eye.position, phase === 'title' ? 500 : 270); reflect(gl, scene, eye, [town.low, rain, known, points, dashes, goal, ...free], mirrors); gl.render(scene, eye); if ($('shout').classList.contains('on')) { const v = at2.copy(body.position).setY(2.6).project(eye), e = $('shout'), w = e.offsetWidth, x = clamp((v.x + 1) / 2 * W - w / 2, 12, max(12, W - w - 12)), y = clamp((1 - v.y) / 2 * H - e.offsetHeight - 26, 150, H); e.style.translate = `${x}px ${y}px`; } }
   requestAnimationFrame(frame);
 }
 const at2 = new T.Vector3();
@@ -255,6 +277,5 @@ base.onpointerup = base.onpointercancel = base.onlostpointercapture = () => move
 function controls(joystick) { document.documentElement.classList.toggle('joystick', joystick); $('mode').textContent = joystick ? 'Use arrows' : 'Use joystick'; held.clear(); if (joystick) move(0, 0); else stick = null; try { localStorage.controls = joystick ? 'joystick' : 'arrows'; } catch { /* private window */ } }
 $('mode').onclick = () => controls(!stick); { let last; try { last = localStorage.controls; } catch { /* private window */ } controls(last === 'joystick'); }
 
-await Promise.all([document.fonts.load('40px Anton', 'TAKSİM BEŞİKTAŞ KADIKÖY'), document.fonts.load('40px Anton', 'I HATE')]).catch(() => {});
 PLACES.forEach((p, i) => { const b = document.createElement('button'); b.textContent = p.name; b.onclick = () => { if (i === place_) return; travel(i); title(); }; $('places').append(b); }); travel(0); traffickers(); build(); resize(); title(); requestAnimationFrame(frame);
-window.GAME = { eye, body, tick: () => { stepHuman(); moveTraffic(DT); }, memory: () => [gl.info.memory.geometries, gl.info.memory.textures], state: () => ({ phase, me, speed, here, bumps, clock, codeClock, left, waiting, scanning, round: round_, near, combo, boost, boosting, trip, on: route === cut ? 'cut' : 'main', you, code, place: PLACES[place_].name, stick, calls: gl.info.render.calls, tris: gl.info.render.triangles }), put: (p, on = 'main') => { take(on === 'cut' ? cut : main); me = { ...p }; speed = 0; here = route.find(me).s; snap = true; }, lot: () => lot, get route() { return route; }, get main() { return main; }, get cut() { return cut; }, traffic, parked, hold: k => held.add(k), drop: () => held.clear() };
+window.GAME = { eye, body, tick: () => { stepHuman(); moveTraffic(DT); }, memory: () => [gl.info.memory.geometries, gl.info.memory.textures], state: () => ({ phase, me, speed, here, bumps, clock, codeClock, left, waiting, scanning, round: round_, near, combo, boost, boosting, trip, on: route === cut ? 'cut' : 'main', you, code, place: PLACES[place_].name, stick, calls: gl.info.render.calls, tris: gl.info.render.triangles }), put: (p, on = 'main') => { take(on === 'cut' ? cut : main); me = { ...p }; speed = 0; here = route.find(me).s; snap = true; }, lot: () => lot, rival: () => rival, start: k => { round_ = k; build(); }, get route() { return route; }, get main() { return main; }, get cut() { return cut; }, traffic, parked, hold: k => held.add(k), drop: () => held.clear() };

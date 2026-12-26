@@ -25,6 +25,7 @@ const footprintCentre = p => [p.x + AXLE_TO_CENTRE * Math.cos(p.yaw), p.y + AXLE
 /* ---------- the true world (never shown to the stack) ---------- */
 class TrueWorld {
   constructor(lot) {
+    this.rain = lot.rain;
     this.boxes = lot.obstacles.map(o => ({ x: o.x, y: o.y, hl: o.l / 2, hw: o.w / 2, c: Math.cos(o.yaw), s: Math.sin(o.yaw), r: hyp(o.l, o.w) / 2, ref: o }));
   }
   /* The box the footprint touches at this pose, or null. */
@@ -47,7 +48,7 @@ class TrueWorld {
 const LIDAR = { beams: 720, maxRange: 25, noise: 0.02, dropout: 0.01 };
 function gauss(rng) { return Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(TAU * rng()); }
 function lidarScan(world, p, rng = Math.random) {
-  const [ox, oy] = footprintCentre(p), n = LIDAR.beams;
+  const [ox, oy] = footprintCentre(p), n = LIDAR.beams, noise = LIDAR.noise * (world.rain ? 2 : 1), dropout = LIDAR.dropout * (world.rain ? 5 : 1); // rain makes it see worse
   const angles = new Float64Array(n), ranges = new Float64Array(n), hits = new Uint8Array(n);
   const near = world.boxes.filter(o => hyp(o.x - ox, o.y - oy) - o.r <= LIDAR.maxRange);
   for (let i = 0; i < n; i++) {
@@ -61,9 +62,9 @@ function lidarScan(world, p, rng = Math.random) {
       if (uy === 0) { if (Math.abs(py) > o.hw) continue; } else { const t1 = (-o.hw - py) / uy, t2 = (o.hw - py) / uy; lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)); }
       if (lo <= hi && hi > 0) best = Math.min(best, Math.max(lo, 0));
     }
-    const hit = best <= LIDAR.maxRange && rng() >= LIDAR.dropout;
+    const hit = best <= LIDAR.maxRange && rng() >= dropout;
     hits[i] = hit ? 1 : 0;
-    ranges[i] = hit ? clamp(best + gauss(rng) * LIDAR.noise, 0, LIDAR.maxRange) : LIDAR.maxRange;
+    ranges[i] = hit ? clamp(best + gauss(rng) * noise, 0, LIDAR.maxRange) : LIDAR.maxRange;
   }
   return { ox, oy, angles, ranges, hits };
 }
