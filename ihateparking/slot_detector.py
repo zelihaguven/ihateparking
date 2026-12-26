@@ -168,6 +168,7 @@ WALL_RUN_END_M = 5.5
 NEAR_BACK_M = 0.6
 NEAR_BACK_COVERAGE = 0.25
 WALL_CONTINUATION = 0.3
+NEIGHBOUR_SIDE_ALIGNMENT = math.radians(25.0)  # the lattice axis is within a few degrees of the bay's
 MAX_CENTERING_SHIFT_M = 0.8
 CENTERING_REACH_M = 2.5  # a neighbour further off than the flank search, still beside the bay
 PARALLEL_GAP_SEARCH_M = 6.0
@@ -683,13 +684,14 @@ def _refine(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, vehic
         occupied = states[rows, cols] == OCCUPIED
         directions.append(edge_dir[rows[occupied], cols[occupied]])
     angles = np.concatenate(directions)
+    # Only the neighbours' sides say how the bay lies. Their end faces and an
+    # oblique kerb are in reach too, and pulled the mean 15 deg off (6040).
+    angles = angles[np.abs(wrap_angle(2 * (angles - yaw))) <= 2 * NEIGHBOUR_SIDE_ALIGNMENT]
     if angles.size < 8:
         return None
     # Circular mean of axial (mod pi) directions via angle doubling.
     mean = 0.5 * math.atan2(np.mean(np.sin(2 * angles)), np.mean(np.cos(2 * angles)))
     refined = mean if abs(wrap_angle(mean - yaw)) <= math.pi / 2 else mean + math.pi
-    if abs(wrap_angle(refined - yaw)) > math.radians(25.0):
-        return None
     # Without line markings the bay is best estimated as the middle of the
     # gap between the two neighbours, not wherever the lattice anchor fell.
     u = np.array([math.cos(refined), math.sin(refined)])

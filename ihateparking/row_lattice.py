@@ -27,6 +27,8 @@ LATTICE_COHERENCE = 0.75
 LATTICE_MAX_RMS_M = 0.4
 LATTICE_EDGE_M = 0.03  # a best width this close to the range edge is an alias
 LATTICE_MARGIN_M = 0.1  # the bay may overlap a closing car's outline by this much
+RIVAL_SHIFT_M = 0.5  # a bay this far from the chosen one is another reading of the row
+RIVAL_COHERENCE = 0.15  # the best width must beat such a reading by this much (three false bays in 11508: 0.09-0.12)
 WHOLE_CAR_WIDTH_M = (1.6, 2.4)  # a car's width plus a few degrees of skew over its length
 ANGLED_ROW_RANGE = (math.radians(20.0), math.radians(75.0))
 SIDE_ALIGNMENT = math.radians(15.0)
@@ -179,11 +181,32 @@ def snap_to_row(cars: list[tuple[float, float, bool]], across: float, car_width:
     # seems to close the run can be a wall at a slight angle.
     if not min(whole) < bay < max(whole):
         return None
+    if _has_rival(whole, bay):
+        return None
     margin = car_width / 2.0 - LATTICE_MARGIN_M
     if bay - margin < last_behind[1] * across or bay + margin > first_ahead[0] * across:
         return None
     offset = bay / across
     return offset if abs(offset) <= MAX_SNAP_M else None
+
+
+def _has_rival(centres: list[float], bay: float) -> bool:
+    """Whether another bay width explains the cars almost as well and puts the bay elsewhere.
+
+    A few cars on both sides of a long run fit, say, six bays of 2.5 m and
+    five of 2.9 m (11508); nothing says which, so no bay may be placed.
+    """
+    widths, phasors = _phasors(centres, BAY_WIDTH_RANGE_M)
+    coherence = np.abs(phasors)
+    phases = np.angle(phasors) / (2 * np.pi) * widths
+    shift = np.abs(phases + np.round((bay - phases) / widths) * widths - bay)
+    return bool(np.any((shift > RIVAL_SHIFT_M) & (coherence > coherence.max() - RIVAL_COHERENCE)))
+
+
+def _phasors(centres: list[float], width_range: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Bay widths and, for each, the mean unit phasor of the centres' phases."""
+    widths = np.arange(width_range[0], width_range[1] + 1e-9, 0.005)
+    return widths, np.exp(2j * np.pi * np.asarray(centres)[None, :] / widths[:, None]).mean(axis=1)
 
 
 def row_end_offset(cars: list[tuple[float, float, bool]], across: float, car_width: float, end: float) -> float | None:
@@ -261,8 +284,7 @@ def fit_lattice(centres: list[float], width_range: tuple[float, float] = BAY_WID
     if len(centres) < min_cars:
         return None
     x = np.asarray(centres)
-    widths = np.arange(width_range[0], width_range[1] + 1e-9, 0.005)
-    phasors = np.exp(2j * np.pi * x[None, :] / widths[:, None]).mean(axis=1)
+    widths, phasors = _phasors(centres, width_range)
     coherence = np.abs(phasors)
     best = int(np.argmax(coherence))
     if coherence[best] < LATTICE_COHERENCE:

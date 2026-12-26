@@ -1,3 +1,4 @@
+import itertools
 import math
 import unittest
 
@@ -165,8 +166,9 @@ class SlotDetectorTests(unittest.TestCase):
         # 12014 two cars seen as one outline closing a run, the lattice half a bay off;
         # 13036 a neighbour beyond the flank search, the bay left snug to the other;
         # past the end of a row: 9070, 9106, 11274 angled rows whose kerb runs on, 9095, 11075,
-        # 11525 a car's nose read as the kerb, 12167 a pillar and a lattice carried two bays on.
-        for seed, scenario in ((8061, "mixed"), (11063, "mixed"), (12144, "mixed"), (12014, "mixed"), (13036, "mixed"), (9070, "parallel"), (9095, "parallel"), (9106, "parallel"), (11075, "mixed"), (11274, "mixed"), (11525, "mixed"), (12167, "mixed")):
+        # 11525 a car's nose read as the kerb, 12167 a pillar and a lattice carried two bays on;
+        # 11508 a run that six bays of 2.5 m and five of 2.9 m both fit.
+        for seed, scenario in ((8061, "mixed"), (11063, "mixed"), (12144, "mixed"), (12014, "mixed"), (13036, "mixed"), (9070, "parallel"), (9095, "parallel"), (9106, "parallel"), (11075, "mixed"), (11274, "mixed"), (11525, "mixed"), (12167, "mixed"), (11508, "mixed")):
             lot, grid = _aisle_sweep(seed, scenario, half_m=30.0)
             for candidate in detect_slots(grid, lot.vehicle):
                 verdicts = [evaluate_parking(lot, candidate.goal(heading, lot.vehicle)) for heading in candidate.headings()]
@@ -261,6 +263,23 @@ class ProceduralLotTests(unittest.TestCase):
 
 
 class MissionTests(unittest.TestCase):
+    def test_bay_axis_comes_from_the_sides_of_the_neighbours_only(self) -> None:
+        # Regression (6040, the whole lot seen): a neighbour's end face and an
+        # oblique kerb turned the axis of angled bays by up to 15 degrees.
+        lot = scenario_lot(6040, "mixed")
+        world = ParkingWorld(lot.bounds, list(lot.obstacles), lot.bays[0].slot, lot.start, lot.vehicle)
+        xmin, xmax, ymin, ymax = lot.bounds
+        grid = OccupancyGrid(((xmin + xmax) / 2, (ymin + ymax) / 2))
+        rng = np.random.default_rng(6040)
+        views = (Pose(rng.uniform(xmin, xmax), rng.uniform(ymin, ymax), rng.uniform(-3.14, 3.14)) for _ in range(3000))
+        for pose in itertools.islice((pose for pose in views if not world.is_collision(pose, extra_margin=0.5)), 45):
+            grid.integrate(scan(pose, lot.obstacles, lot.vehicle, rng=rng))
+        found = [evaluate_parking(lot, candidate.goal(candidate.axis_yaw, lot.vehicle)) for candidate in detect_slots(grid, lot.vehicle)]
+        self.assertTrue(found)
+        for bay in found:
+            self.assertTrue(bay["in_bay"], bay)
+            self.assertLess(bay["axis_error_deg"], 8.0)
+
     def test_keeps_going_to_the_frontier_it_set_out_for(self) -> None:
         # Regression (9030, 9031, parallel scenario): two far frontiers scored
         # nearly the same, each scan swapped them, and the car went to and fro

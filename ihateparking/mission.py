@@ -192,7 +192,9 @@ def _best_plan(world: MapWorld, start: Pose, candidate: SlotCandidate, config: P
         goal = candidate.goal(heading, world.vehicle)
         if world.is_collision(goal):
             continue
-        plan = HybridAStar(world, config).plan(start=start, goal=goal)
+        # The other heading is only worth finding if it is cheaper.
+        limit = best[1].cost if best is not None and not best[0][0] else math.inf
+        plan = HybridAStar(world, config).plan(start=start, goal=goal, cost_limit=limit)
         if not plan.success:
             continue
         # A plan that only gets near the goal must still end in the bay: the

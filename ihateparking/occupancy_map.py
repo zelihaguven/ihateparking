@@ -173,6 +173,7 @@ class MapWorld:
         res = grid.config.resolution
         # Distance (m) from every cell centre to the nearest blocked cell.
         self.distance = ndimage.distance_transform_edt(~blocked) * res
+        self._distance_rows = self.distance.tolist()  # single lookups are faster in a list
         boundary = blocked & ndimage.binary_dilation(~blocked)
         rows, cols = np.nonzero(boundary)
         xs, ys = grid.cell_center(rows, cols)
@@ -198,7 +199,7 @@ class MapWorld:
         row, col = math.floor((y - origin[1]) / res), math.floor((x - origin[0]) / res)
         if not (0 <= row < self.grid.shape[0] and 0 <= col < self.grid.shape[1]):
             return 0.0
-        return float(self.distance[row, col])
+        return self._distance_rows[row][col]
 
     def is_collision(self, pose: Pose, extra_margin: float = 0.0) -> bool:
         margin = self.collision_margin + extra_margin

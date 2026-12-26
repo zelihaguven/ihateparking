@@ -305,26 +305,27 @@ all NO_SPACE_FOUND.
 Acceptance lots used so far: 7000–7999. Next acceptance needs lots ≥ 8000 outside the detector
 ranges (8000–8199 is used), e.g. 16000+.
 
-## Roadmap B1-B3 (feat/short-term-b, scan matching, 2026-12-24)
+## Roadmap B1-B3 (feat/short-term-b, scan matching, 2026-12-26)
 
 Run in a 4-core cloud container, 4 missions at a time. Small numeric differences change which lots
 are lost: the master code loses 9021 and 9030 there and parked in them on the Mac.
 
 | Check | Before (dc49f04, Mac) | Now |
 |---|---|---|
-| Parallel 9000–9059 (59 with a free bay) | 55 | **58**, 0 wrong, 0 collisions, min overlap 86% |
-| Dev 6000–6119 | 119/120 | 119/120, 0 wrong, 0 collisions, min overlap 87% |
+| **Acceptance, fresh lots 16000–16099, run once** | 97/100 (7900–7999) | **99/100**, 0 wrong, 0 collisions, position 17 / 37 cm, axis 1.1 / 5.1 deg, min overlap 90%, longest park 62 s |
+| Parallel 9000–9059 (59 with a free bay) | 55 | **57** (58 in the run before), 0 wrong, 0 collisions, min overlap 90% |
+| Dev 6000–6119 | 119/120 | 119/120, 0 wrong, 0 collisions, min overlap 90% |
 | MetaDrive, 40 walled lots 101–140 | 30 | **39**, 0 wrong, 0 contacts |
-| Detector, new rules, about 2,200 lots | | 0 false from the new rules |
+| Detector, 1,980 lots, 360 of them on the whole-lot map | | 4,509 true, 0 false |
 | Detector, MetaDrive 101–292, car driven down the aisle | | 449 true, 0 false |
 
-Lots never used before in the detector check: 14300–14399, 15000–15299 mixed and 9300–9399
+Lots never used before in the detector check: 14300–14399, 15000–15399 mixed and 9300–9399
 parallel. They count as used now. The whole-lot maps (45 random viewpoints) are a harder check
 than one aisle.
 
 B1, one line per lost lot:
 
-- 9005: run again, it parks (4 recoveries on the way).
+- 9005: parks in most runs (4 recoveries on the way), lost in the last one: no way out of a tight spot.
 - 9027: the car closing the row was cut off by the map's edge, 50 m from the start; and three free
   bays between only two cars had no lattice. Map window now follows what was seen; two cars that
   fit only one number of bays place them. Parks in one run and not in another: the coarse search
@@ -342,16 +343,34 @@ kerb is seen all the way from the car to that end, and a whole bay fits in betwe
 rows only. Rejected on the way: a side wall as the end of a row (room to turn in MetaDrive), an
 unseen end, angled rows (kerb runs on), a lattice carried two bays on (12167).
 
-B3: every mission records its decisions (``decision_times_s``). Bay detection is about 4x faster
-and whole missions about 2x, with identical output on 29 maps and 2 short missions. Per
-decision (bay search and planning): median 3.0 s, 95% under 26 s, worst 59 s with four missions at
-once. Nearly all of the slow ones are park searches that use up their 12,000 expansions.
-**Not done:** the target is still to be agreed, and the browser game's detector copy does not have
-the new rules.
+B3: every mission records its decisions (``decision_times_s``). Target, agreed on 2026-12-26: 95% of the
+decisions (bay search and planning) under 5 s. Wall clock, four missions at once on 4 cores:
 
-Open: 11508 (a run of four bays placed half a bay off) and 6040 on the whole-lot map (right bay,
-axis 15.1 deg against a limit of 15): false detections by the old rules, also on master. 6001: lost
-with "no reachable frontier" in the last run, parked in the one before.
+| Decision time | median | 95% | worst |
+|---|---|---|---|
+| Before (parallel and dev sets) | 3.1 s | 25.5 s | 58.6 s |
+| Now, parallel and dev sets | 1.5 s | **3.6 s** | 7.6 s |
+| Now, acceptance lots | 1.5 s | **3.4 s** | 6.2 s |
+
+Three quarters of the slow decisions went into the curves tried from every search node into the
+bay. Now a few poses along a curve are checked first; the last stretch into the bay, shared by
+most curves, is checked once per kind; curves are ranked before they are verified; a move is
+checked for collisions only if it reaches its pose for less than before; and the search for the
+second heading stops once it cannot be cheaper than the first. All but the last leave the plans as
+they were: 16 saved searches give the same costs, 2 of them through another curve of equal cost.
+Detection had already become about 4x faster.
+
+False detections of the old rules, also on master, now fixed:
+
+- 11508: six bays of 2.5 m and five of 2.9 m both fit the cars of a row, and the wrong one won. No
+  bay is placed when another width fits almost as well and puts the bay elsewhere (costs 14 of
+  1,514 bays).
+- 6040 on the whole-lot map: the bay's axis was the mean over all edges beside it, so a neighbour's
+  end face and an oblique kerb turned it by 15 deg. Only edges that run along the bay count now.
+  Axis error on whole-lot maps: 95% 6.9 -> 3.8 deg, worst 12.3 -> 5.7 deg.
+
+Open: 9027, 6001 and 16066 end with "no reachable frontier" (no way out of a tight spot). The
+browser game's copy of the detector does not have the new rules.
 
 ## Next steps
 
