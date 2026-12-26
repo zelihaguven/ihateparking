@@ -3,7 +3,7 @@ import random
 import unittest
 
 from ihateparking.geometry import Pose, wrap_angle
-from ihateparking.reeds_shepp import reeds_shepp_paths, sample_path
+from ihateparking.reeds_shepp import iter_path, reeds_shepp_paths, sample_path
 
 
 class ReedsSheppTests(unittest.TestCase):
@@ -42,6 +42,14 @@ class ReedsSheppTests(unittest.TestCase):
         samples = sample_path(start, path, 0.2)
         gear_changes = sum(1 for a, b in zip(samples, samples[1:]) if a.gear != b.gear)
         self.assertEqual(gear_changes, path.gear_switches)
+
+    def test_sparse_samples_are_some_of_the_same_samples(self) -> None:
+        start = Pose(0.3, -0.2, 0.7)
+        for path in reeds_shepp_paths(start, Pose(2.0, 3.0, math.pi), 4.3)[:6]:
+            every = sample_path(start, path, 0.1)
+            sparse = list(iter_path(start, path, 0.1, 8))
+            self.assertTrue(set(sparse) <= set(every))
+            self.assertIn(every[-1], sparse)
 
     def test_invalid_arguments_are_rejected(self) -> None:
         with self.assertRaises(ValueError):

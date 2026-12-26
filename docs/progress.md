@@ -305,6 +305,73 @@ all NO_SPACE_FOUND.
 Acceptance lots used so far: 7000–7999. Next acceptance needs lots ≥ 8000 outside the detector
 ranges (8000–8199 is used), e.g. 16000+.
 
+## Roadmap B1-B3 (feat/short-term-b, scan matching, 2026-12-26)
+
+Run in a 4-core cloud container, 4 missions at a time. Small numeric differences change which lots
+are lost: the master code loses 9021 and 9030 there and parked in them on the Mac.
+
+| Check | Before (dc49f04, Mac) | Now |
+|---|---|---|
+| **Acceptance, fresh lots 16000–16099, run once** | 97/100 (7900–7999) | **99/100**, 0 wrong, 0 collisions, position 17 / 37 cm, axis 1.1 / 5.1 deg, min overlap 90%, longest park 62 s |
+| Parallel 9000–9059 (59 with a free bay) | 55 | **57** (58 in the run before), 0 wrong, 0 collisions, min overlap 90% |
+| Dev 6000–6119 | 119/120 | 119/120, 0 wrong, 0 collisions, min overlap 90% |
+| MetaDrive, 40 walled lots 101–140 | 30 | **39**, 0 wrong, 0 contacts |
+| Detector, 1,980 lots, 360 of them on the whole-lot map | | 4,509 true, 0 false |
+| Detector, MetaDrive 101–292, car driven down the aisle | | 449 true, 0 false |
+
+Lots never used before in the detector check: 14300–14399, 15000–15399 mixed and 9300–9399
+parallel. They count as used now. The whole-lot maps (45 random viewpoints) are a harder check
+than one aisle.
+
+B1, one line per lost lot:
+
+- 9005: parks in most runs (4 recoveries on the way), lost in the last one: no way out of a tight spot.
+- 9027: the car closing the row was cut off by the map's edge, 50 m from the start; and three free
+  bays between only two cars had no lattice. Map window now follows what was seen; two cars that
+  fit only one number of bays place them. Parks in one run and not in another: the coarse search
+  finds no way out of a dead end (open).
+- 9031: never reached the bay's aisle. Each scan swapped two far frontiers of nearly equal score
+  and the car went to and fro; aiming at one three times also dropped it before arrival. The car
+  now keeps to the frontier it set out for. Escape plans are re-checked with the clearance they
+  were made with (they were dropped after every scan).
+- 9046: map edge again, and two bays between two cars.
+- 9021, 9030 (lost on this machine only): 9030 as 9031. 9021 parked in the last run; two cars bumper to
+  bumper read as one 9.6 m outline there, kept as "a wall" on purpose.
+
+B2: a bay beside the last car of a row is accepted when the row's kerb is *seen* to stop, the
+kerb is seen all the way from the car to that end, and a whole bay fits in between. Perpendicular
+rows only. Rejected on the way: a side wall as the end of a row (room to turn in MetaDrive), an
+unseen end, angled rows (kerb runs on), a lattice carried two bays on (12167).
+
+B3: every mission records its decisions (``decision_times_s``). Target, agreed on 2026-12-26: 95% of the
+decisions (bay search and planning) under 5 s. Wall clock, four missions at once on 4 cores:
+
+| Decision time | median | 95% | worst |
+|---|---|---|---|
+| Before (parallel and dev sets) | 3.1 s | 25.5 s | 58.6 s |
+| Now, parallel and dev sets | 1.5 s | **3.6 s** | 7.6 s |
+| Now, acceptance lots | 1.5 s | **3.4 s** | 6.2 s |
+
+Three quarters of the slow decisions went into the curves tried from every search node into the
+bay. Now a few poses along a curve are checked first; the last stretch into the bay, shared by
+most curves, is checked once per kind; curves are ranked before they are verified; a move is
+checked for collisions only if it reaches its pose for less than before; and the search for the
+second heading stops once it cannot be cheaper than the first. All but the last leave the plans as
+they were: 16 saved searches give the same costs, 2 of them through another curve of equal cost.
+Detection had already become about 4x faster.
+
+False detections of the old rules, also on master, now fixed:
+
+- 11508: six bays of 2.5 m and five of 2.9 m both fit the cars of a row, and the wrong one won. No
+  bay is placed when another width fits almost as well and puts the bay elsewhere (costs 14 of
+  1,514 bays).
+- 6040 on the whole-lot map: the bay's axis was the mean over all edges beside it, so a neighbour's
+  end face and an oblique kerb turned it by 15 deg. Only edges that run along the bay count now.
+  Axis error on whole-lot maps: 95% 6.9 -> 3.8 deg, worst 12.3 -> 5.7 deg.
+
+Open: 9027, 6001 and 16066 end with "no reachable frontier" (no way out of a tight spot). The
+browser game's copy of the detector does not have the new rules.
+
 ## Next steps
 
 1. PR of feat/parallel-wall-end to master (release check above passed).
