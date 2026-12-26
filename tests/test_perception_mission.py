@@ -1,3 +1,4 @@
+import itertools
 import math
 import unittest
 
@@ -5,10 +6,10 @@ import numpy as np
 
 from ihateparking.geometry import Pose, polygons_intersect
 from ihateparking.lidar import LidarConfig, scan, sensor_origin
-from ihateparking.mission import evaluate_parking, run_mission, scenario_lot
-from ihateparking.occupancy_map import FREE, OCCUPIED, OccupancyGrid
+from ihateparking.mission import FRONTIER_SAME_M, MissionConfig, _frontier_goal, evaluate_parking, run_mission, scenario_lot
+from ihateparking.occupancy_map import FREE, OCCUPIED, MapWorld, OccupancyGrid
 from ihateparking.procedural_lot import generate_lot
-from ihateparking.row_lattice import fit_lattice, snap_to_row
+from ihateparking.row_lattice import fit_lattice, snap_to_row, two_car_offset
 from ihateparking.slot_detector import detect_slots
 from ihateparking.world import ParkingWorld, RectangleObstacle, VehicleSpec
 
@@ -70,6 +71,22 @@ class OccupancyGridTests(unittest.TestCase):
         rows, cols = np.nonzero(states == FREE)
         _, ys = grid.cell_center(rows, cols)
         self.assertLess(ys.max(), 6.2)
+
+    def test_map_window_follows_what_was_seen(self) -> None:
+        # Regression (9027, 9046, parallel scenario): the lot reached past the
+        # map's edge 50 m from the start, and the car closing a row was cut off.
+        wall = RectangleObstacle("wall", (60.0, 0.0), 0.3, 8.0, 0.0)
+        grid = OccupancyGrid((0.0, 0.0))
+        self.assertFalse(grid.recentre())
+        grid.integrate(scan(Pose(25.0, 0.0, 0.0), [], VehicleSpec(), EXACT))
+        grid.integrate(scan(Pose(40.0, 0.0, 0.0), [wall], VehicleSpec(), EXACT))
+        seen = int(grid.observed.sum())
+        inside = grid.states()[grid.to_cell(41.0, 1.0)]
+        self.assertTrue(grid.recentre())
+        self.assertEqual(int(grid.observed.sum()), seen)
+        self.assertEqual(grid.states()[grid.to_cell(41.0, 1.0)], inside)
+        grid.integrate(scan(Pose(40.0, 0.0, 0.0), [wall], VehicleSpec(), EXACT))
+        self.assertEqual(grid.states()[grid.to_cell(59.9, 0.05)], OCCUPIED)
 
 
 def _aisle_sweep(seed: int, scenario: str = "mixed", half_m: float = 20.0):
@@ -147,16 +164,56 @@ class SlotDetectorTests(unittest.TestCase):
         # 11063 two rows' end cars along the aisle's end wall, read as a parallel gap;
         # 12144 cars skewed in their bays, the row read 10 deg off, a run bay 0.86 m off;
         # 12014 two cars seen as one outline closing a run, the lattice half a bay off;
-        # 13036 a neighbour beyond the flank search, the bay left snug to the other.
-        for seed in (8061, 11063, 12144, 12014, 13036):
-            lot, grid = _aisle_sweep(seed, half_m=30.0)
+        # 13036 a neighbour beyond the flank search, the bay left snug to the other;
+        # past the end of a row: 9070, 9106, 11274 angled rows whose kerb runs on, 9095, 11075,
+        # 11525 a car's nose read as the kerb, 12167 a pillar and a lattice carried two bays on;
+        # 11508 a run that six bays of 2.5 m and five of 2.9 m both fit.
+        for seed, scenario in ((8061, "mixed"), (11063, "mixed"), (12144, "mixed"), (12014, "mixed"), (13036, "mixed"), (9070, "parallel"), (9095, "parallel"), (9106, "parallel"), (11075, "mixed"), (11274, "mixed"), (11525, "mixed"), (12167, "mixed"), (11508, "mixed")):
+            lot, grid = _aisle_sweep(seed, scenario, half_m=30.0)
             for candidate in detect_slots(grid, lot.vehicle):
                 verdicts = [evaluate_parking(lot, candidate.goal(heading, lot.vehicle)) for heading in candidate.headings()]
                 with self.subTest(seed=seed, center=candidate.center):
                     self.assertTrue(any(v["in_bay"] for v in verdicts), verdicts[0])
 
 
+    def test_bay_at_the_seen_end_of_a_row(self) -> None:
+        # MetaDrive's lot: a kerb as long as its row of six bays, a wall 0.5 m
+        # behind it that runs on for 6 m to a corner. The free bay at the row
+        # end is found; the room between the row and the corner is no bay
+        # (110, 118 there), nor with a pillar just past the kerb (9027).
+        width, length = 2.7, 5.2
+        for occupied in ((1, 2, 3, 4, 5), (1, 4), (0, 2, 5), (0, 1, 2, 3, 4, 5)):
+            for pillar in (False, True):
+                things = [RectangleObstacle("kerb", (8.1, length + 0.1), 16.2, 0.2, 0.0), RectangleObstacle("wall", (8.1, length + 0.7), 28.2, 0.2, 0.0)]
+                things += [RectangleObstacle("end", (x, 0.0), 0.2, 24.0, 0.0) for x in (-6.0, 22.2)]
+                things += [RectangleObstacle(f"car{k}", (width * (k + 0.5), length / 2.0 + 0.2), 4.5, 1.85, math.pi / 2) for k in occupied]
+                if pillar:
+                    things += [RectangleObstacle("pillar", (x, length + 0.1), 0.6, 0.6, 0.0) for x in (-0.6, 16.8)]
+                grid = OccupancyGrid((8.0, 0.0))
+                rng = np.random.default_rng(0)
+                for x in np.arange(-4.0, 20.1, 1.5):
+                    grid.integrate(scan(Pose(float(x), -4.0, 0.0), things, VehicleSpec(), rng=rng))
+                bays = {round(c.center[0] / width - 0.5, 1) for c in detect_slots(grid, VehicleSpec())}
+                with self.subTest(occupied=occupied, pillar=pillar, bays=bays):
+                    for bay in bays:
+                        self.assertLess(abs(bay - round(bay)), 0.2)
+                        self.assertIn(round(bay), range(6))
+                        self.assertNotIn(round(bay), occupied)
+                    if 0 not in occupied and 1 in occupied:
+                        self.assertIn(0, {round(bay) for bay in bays})
+
 class RowLatticeTests(unittest.TestCase):
+    def test_two_cars_place_the_parallel_bays_between_them(self) -> None:
+        # 9027: three free bays between two cars; the distance fits four bay
+        # lengths only. 36 m fits five long bays or six short ones: no answer.
+        def cars(gap):
+            return [(-9.0, -4.5), (gap - 9.0, gap - 4.5)]
+
+        offset, _ = two_car_offset(cars(27.7), [], 4.5)
+        self.assertAlmostEqual(offset, -6.75 + 27.7 / 4.0, places=6)
+        self.assertIsNone(two_car_offset(cars(36.0), [], 4.5))
+        self.assertIsNone(two_car_offset(sorted(cars(27.7) + [(1.0, 1.4)]), [], 4.5))  # something in between
+
     def test_fit_recovers_bay_width_and_phase_from_jittered_cars(self) -> None:
         rng = np.random.default_rng(0)
         bays = [k for k in range(-6, 7) if k not in (0, 1, 2)]  # a run of three free bays
@@ -206,6 +263,40 @@ class ProceduralLotTests(unittest.TestCase):
 
 
 class MissionTests(unittest.TestCase):
+    def test_bay_axis_comes_from_the_sides_of_the_neighbours_only(self) -> None:
+        # Regression (6040, the whole lot seen): a neighbour's end face and an
+        # oblique kerb turned the axis of angled bays by up to 15 degrees.
+        lot = scenario_lot(6040, "mixed")
+        world = ParkingWorld(lot.bounds, list(lot.obstacles), lot.bays[0].slot, lot.start, lot.vehicle)
+        xmin, xmax, ymin, ymax = lot.bounds
+        grid = OccupancyGrid(((xmin + xmax) / 2, (ymin + ymax) / 2))
+        rng = np.random.default_rng(6040)
+        views = (Pose(rng.uniform(xmin, xmax), rng.uniform(ymin, ymax), rng.uniform(-3.14, 3.14)) for _ in range(3000))
+        for pose in itertools.islice((pose for pose in views if not world.is_collision(pose, extra_margin=0.5)), 45):
+            grid.integrate(scan(pose, lot.obstacles, lot.vehicle, rng=rng))
+        found = [evaluate_parking(lot, candidate.goal(candidate.axis_yaw, lot.vehicle)) for candidate in detect_slots(grid, lot.vehicle)]
+        self.assertTrue(found)
+        for bay in found:
+            self.assertTrue(bay["in_bay"], bay)
+            self.assertLess(bay["axis_error_deg"], 8.0)
+
+    def test_keeps_going_to_the_frontier_it_set_out_for(self) -> None:
+        # Regression (9030, 9031, parallel scenario): two far frontiers scored
+        # nearly the same, each scan swapped them, and the car went to and fro
+        # until it gave up. A corridor open at both ends, the car in the middle.
+        walls = [RectangleObstacle("wall", (0.0, y), 80.0, 0.3, 0.0) for y in (-6.0, 6.0)]
+        grid = OccupancyGrid((0.0, 0.0))
+        pose = Pose(0.0, 0.0, 0.0)
+        for _ in range(3):
+            grid.integrate(scan(pose, walls, VehicleSpec(), EXACT))
+        world = MapWorld(grid, VehicleSpec(), pose, collision_margin=0.3, unknown_is_obstacle=False)
+        _, first = _frontier_goal(grid, world, pose, MissionConfig(), [])
+        _, other = _frontier_goal(grid, world, pose, MissionConfig(), [first])
+        self.assertGreater(math.dist(first, other), FRONTIER_SAME_M)
+        for chosen in (first, other):
+            _, kept = _frontier_goal(grid, world, pose, MissionConfig(), [], chosen)
+            self.assertLess(math.dist(kept, chosen), FRONTIER_SAME_M)
+
     def test_parks_in_an_unseen_lot_using_only_lidar(self) -> None:
         lot = generate_lot(8)
         result = run_mission(lot, seed=8)
