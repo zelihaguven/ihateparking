@@ -1,7 +1,13 @@
 # The game
 
 You drive to Taksim over the Galata Bridge, to Beşiktaş along the Bosphorus, or to Kadıköy over the
-Bosphorus Bridge, and then you have 90 seconds to park. Arrow keys, buttons or a joystick.
+Bosphorus Bridge, and then you have 75 seconds to park. Arrow keys, buttons or a joystick; Shift is turbo.
+
+Slip past a car with less than about a metre to spare (*makas*) and you win turbo and a second more for parking.
+Every route has a short cut (*kestirme*): shorter, narrower, with cars parked half on the pavement. Some
+evenings it rains and the brakes are slow, and on some streets a taxi comes for a space too. Stand in its
+space or in its way and it gives up.
+
 No build step and no server: open it through any static file server.
 
 ```bash
@@ -16,14 +22,20 @@ python3 -m http.server --directory game 8000
 | `worker.js` | Runs the three above off the main thread. It gets scans, never the list of bays |
 | `streets.js` | The parking streets, made from a seed |
 | `city.js` | The three routes and the picture: Istanbul, cars, lights |
-| `game.js` | Driving, traffic, the clock, score |
-| `lib/`, `fonts/` | three.js (MIT), Anton and Archivo (OFL) |
+| `look.js` | What makes it look real: models, wet ground, reflections, rain |
+| `game.js` | Driving, traffic, the rival taxi, the clock, score |
+| `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `lib/`, `fonts/` | three.js and its GLTFLoader (MIT), Anton and Archivo (OFL) |
 
 The parking is a JavaScript port of the Python stack. `tests/test_game_port.py` gives both the same
 scans and checks that they build the same map, find the same bays and plan routes of the same cost.
 
 The player gets help the code does not: the free spaces are marked. Both are judged by the same rule, 65% inside
 the space and at most 22° crooked. The Python missions ask for 80% and 15°.
+
+The houses and cars are modelled by Python scripts in Blender. The night light is worked out once there and stored in
+each house's texture, so the browser only has to draw it. To make them again: `pip install bpy pillow numpy fonttools`, then
+`python tools/game_art/buildings.py OUT FONT.ttf`, `cars.py OUT` and `ground.py OUT`.
 
 What differs from the Python missions:
 
@@ -32,8 +44,11 @@ What differs from the Python missions:
 - When it explores, it does not stick to the direction it chose, as the Python version does. In a single street that
   sent it out of the street and round the block.
 - It can be handed over touching something, so it may start by easing out with a smaller margin.
-- The streets are parallel parking only, and they are picked, so this is not a benchmark. Five of the eight have a
-  single gap of about 7 m, four of those with a double-parked car across from it. I tried about 200 such streets and
-  kept ones where the code parked 32 times out of 32, then ran new tries with new LiDAR noise, half of them from random places
-  a player might leave the car: 263 of 264 parked, 1 stopped, none hit anything.
+- The streets are picked, so this is not a benchmark. Five of the eleven have a single gap of about 7 m, four of those with
+  a double-parked car across from it. Four have cars parked nose to the kerb in 2.5 m spaces, three have rain (twice the LiDAR
+  noise, five times the lost beams) and four have the taxi. Last check, 32 new tries per street, half of them from random places
+  a player might leave the car and half of the taxi streets with its space already taken: 345 of 352 parked, 2 stopped, 4 were
+  still looking after 200 s, none hit anything. One parked in the right space in the rain but only 75% inside it: enough for the
+  game's rule, not for the Python one.
+- Slanted spaces are left out: the code parked in 2 of 5 tries.
 - The code takes over 8 m or more into the street. From the very start of it, it misses short gaps more often.

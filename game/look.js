@@ -10,15 +10,15 @@ const houses = {}, models = {}, tiles = {};
 const picture = async (name, colour) => { const t = await new T.TextureLoader().loadAsync(`art/${name}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (colour) t.colorSpace = T.SRGBColorSpace; return t; };
 export async function load(progress = () => {}) {
   const loader = new GLTFLoader(), jobs = []; let done = 0; const add = p => jobs.push(p.then(() => progress(++done / jobs.length)));
-  for (const n of HOUSES) add(loader.loadAsync(`art/${n}.glb`).then(g => { const m = g.scene.getObjectByProperty('isMesh', true), map = m.material.map; map.anisotropy = 8; houses[n] = { near: m.geometry, far: coarse(m.geometry), material: new T.MeshBasicMaterial({ map, toneMapped: false }) }; m.geometry.computeBoundingBox(); houses[n].high = m.geometry.boundingBox.max.y; }));
+  for (const n of HOUSES) add(loader.loadAsync(`art/${n}.glb`).then(g => { const m = g.scene.getObjectByProperty('isMesh', true), map = m.material.map; map.anisotropy = 8; houses[n] = { near: m.geometry, far: coarse(m.geometry, 0.09), plain: coarse(m.geometry, 0.6), material: new T.MeshBasicMaterial({ map, toneMapped: false }) }; m.geometry.computeBoundingBox(); houses[n].high = m.geometry.boundingBox.max.y; }));
   for (const n of CARS) for (const far of ['', '_far']) add(loader.loadAsync(`art/${n}${far}.glb`).then(g => { const parts = {}; g.scene.traverse(o => { if (o.isMesh) parts[o.material.name] = o.geometry; }); models[n + far] = parts; }));
   for (const n of ['asphalt', 'pavement']) add(Promise.all([picture(n, true), picture(n + '_n'), picture(n + '_r')]).then(([map, normalMap, roughnessMap]) => { tiles[n] = { map, normalMap, roughnessMap }; }));
   add(picture('water_n').then(normalMap => { tiles.water = { normalMap }; })); add(picture('wet').then(t => { shared.wet.value = t; })); await Promise.all(jobs);
 }
 /* the same house without its small parts, for far away */
-function coarse(g) {
+function coarse(g, area) {
   const p = g.attributes.position, i = g.index.array, keep = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
-  for (let k = 0; k < i.length; k += 3) { a.fromBufferAttribute(p, i[k]); b.fromBufferAttribute(p, i[k + 1]).sub(a); c.fromBufferAttribute(p, i[k + 2]).sub(a); if (b.cross(c).length() / 2 > 0.09) keep.push(i[k], i[k + 1], i[k + 2]); }
+  for (let k = 0; k < i.length; k += 3) { a.fromBufferAttribute(p, i[k]); b.fromBufferAttribute(p, i[k + 1]).sub(a); c.fromBufferAttribute(p, i[k + 2]).sub(a); if (b.cross(c).length() / 2 > area) keep.push(i[k], i[k + 1], i[k + 2]); }
   const f = new T.BufferGeometry(); for (const n of ['position', 'uv']) f.setAttribute(n, g.attributes[n]); f.setIndex(keep); return f;
 }
 
@@ -38,8 +38,9 @@ function pieces(kind, { stripes = false, sign = false, lit = false, far = false 
 }
 let turn = 0;
 export function car(colour, { mine = false, taxi = false, lit = false, kind = null } = {}) {
-  const type = mine ? 'hatch' : taxi ? 'sedan' : kind ?? ['sedan', 'hatch', 'sedan', 'van', 'hatch'][turn++ % 5], [a, b, c] = pieces(type, { stripes: mine, sign: taxi, lit: lit || mine }), g = new T.Group(), body = new T.Mesh(a, paint(colour)); g.add(body, new T.Mesh(b, trim)); if (c) g.add(new T.Mesh(c, glow));
-  body.castShadow = true; g.userData.kind = type; return g;
+  const type = mine ? 'hatch' : taxi ? 'sedan' : kind ?? ['sedan', 'hatch', 'sedan', 'van', 'hatch'][turn++ % 5], g = new T.Group(), lod = new T.LOD();
+  for (const far of mine ? [false] : [false, true]) { const [a, b, c] = pieces(type, { stripes: mine, sign: taxi, lit: lit || mine, far }), shape = new T.Group(), body = new T.Mesh(a, paint(colour)); body.castShadow = true; shape.add(body, new T.Mesh(b, trim)); if (c) shape.add(new T.Mesh(c, glow)); lod.addLevel(shape, far ? 16 : 0); }
+  g.add(lod); g.userData.kind = type; return g;
 }
 /* many parked cars at once. spots: { x, y, yaw, colour } */
 export function carPark(spots) {
@@ -47,7 +48,7 @@ export function carPark(spots) {
   CARS.forEach((kind, k) => { const mine = spots.filter((_, i) => (i * 7 + (i >> 2)) % 5 % 3 === k); pieces(kind, { far: true }).forEach((geometry, j) => { if (!geometry) return; const m = new T.InstancedMesh(geometry, j ? trim : white, mine.length); mine.forEach((s, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(s.x, 0, -s.y), Q.setFromAxisAngle(up, s.yaw), one)); if (!j) m.setColorAt(i, new T.Color(s.colour)); }); m.castShadow = !j; g.add(m); }); });
   return g;
 }
-export const isShared = g => [...cache.values()].some(p => p.includes(g)) || Object.values(houses).some(h => h.near === g || h.far === g);
+export const isShared = g => [...cache.values()].some(p => p.includes(g)) || Object.values(houses).some(h => h.near === g || h.far === g || h.plain === g);
 
 /* ---------- shop names: one picture with all of them, one little board per house ---------- */
 const NAMES = ['KAHVE', 'KİTAP', 'ECZANE', 'MARKET', 'DÖNER', 'OTEL', 'ÇAY EVİ', 'BÖREK', 'SİMİT', 'PLAK', 'BERBER', 'LOKUM', 'MEYHANE', 'ÇİÇEK', 'TERZİ', 'BALIK'], TINTS = [['#ffd9ea', '#ff2f86'], ['#e2f6ff', '#2f9dff'], ['#e0ffea', '#22d67a'], ['#fff3d8', '#ffb347'], ['#ffe0e2', '#ff3a4e'], ['#f0e2ff', '#a259ff']];
@@ -74,7 +75,7 @@ export function terrace(blocks) {
     m.computeBoundingSphere(); g.add(m); m.userData.house = h;
   }
   g.add(signs(blocks));
-  g.update = (p, sight) => { for (const m of g.children) { if (!m.userData.house) continue; const s = m.boundingSphere, d = Math.hypot(s.center.x - p.x, s.center.z - p.z) - s.radius; m.visible = d < sight; m.geometry = d < 60 ? m.userData.house.near : m.userData.house.far; } };
+  g.update = (p, sight) => { for (const m of g.children) { if (!m.userData.house) continue; const s = m.boundingSphere, d = Math.hypot(s.center.x - p.x, s.center.z - p.z) - s.radius; const h = m.userData.house; m.visible = d < sight; m.geometry = d < 30 ? h.near : d < 90 ? h.far : h.plain; } };
   return g;
 }
 

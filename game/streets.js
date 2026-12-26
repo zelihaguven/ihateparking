@@ -35,7 +35,7 @@ function row(seed, room, free) {
   const picks = all.filter((b, i) => i > 3 && i < all.length - 4);
   while (free > 0 && picks.length) { const b = picks.splice(Math.floor(rnd() * picks.length), 1)[0]; if (all.some(o => !o.occupied && Math.abs(o.x - b.x) < room * 2.5)) continue; b.occupied = false; free--; }
   for (const b of all) if (b.occupied) { const back = rnd() < 0.3 ? Math.PI : 0, off = (rnd() - 0.5) * 0.3, e = (rnd() - 0.5) * 0.14, c = Math.cos(b.yaw), s = Math.sin(b.yaw); obstacles.push({ kind: 'car', x: b.x + c * off - s * e, y: b.y + s * off + c * e, l: 4.2 + rnd() * 0.4, w: 1.78 + rnd() * 0.12, yaw: b.yaw + back + (rnd() - 0.5) * 0.04 }); }
-  return ends(seed, obstacles, all, -2.2, [-0.6, -4]);
+  return ends(seed, obstacles, all, -2.2, [-0.2, -2.5, -4.8]);
 }
 /* The taxi's way into one of the free spaces, worked out backwards: out of the space, then straight to the far end.
  * Returns the space, the poses 0.1 m apart and where it stops to change gear, or null if there is no clean way in. */
@@ -64,7 +64,8 @@ function ends(seed, obstacles, bays, y0 = 0, queue = [-1.75, 1.75]) {
   return { seed, start: { x: 10, y: y0, yaw: 0 }, obstacles, bays, rotation: 0 };
 }
 /* [seed, metres of kerb per car, free spaces, hard, extra]. Picked for being awkward for people and reliable for my code: see README.md. */
-const ROUNDS = [[31, 5.7, 1, 1], [7, 2.5, 2, 0, { row: true }], [9, 6.8, 3, 0, { rival: true }], [40, 5.7, 1, 2], [3, 2.5, 2, 0, { row: true, rain: true }], [45, 5.5, 1, 2], [8, 6.5, 3, 0, { rival: true, rain: true }], [34, 5.7, 1, 2], [5, 2.5, 2, 0, { row: true, rival: true }], [18, 6.5, 3], [63, 5.7, 1, 2, { rain: true }]];
+const ROUNDS = [[31, 5.7, 1, 1], [11, 2.5, 2, 0, { row: true }], [4, 6.8, 3, 0, { rival: true }], [40, 5.7, 1, 2], [9, 2.5, 2, 0, { row: true, rain: true }], [1, 6.5, 3, 0, { rival: true }],
+  [45, 5.5, 1, 2], [5, 2.5, 2, 0, { row: true, rival: true }], [63, 5.7, 1, 2, { rain: true }], [34, 5.7, 1, 2], [10, 2.5, 2, 0, { row: true, rival: true, rain: true }]];
 const T = { street, taken, ROUNDS, HALF, LENGTH };
 if (typeof module !== 'undefined') module.exports = T; else root.Streets = T;
 })(typeof self !== 'undefined' ? self : this);

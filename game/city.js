@@ -168,8 +168,8 @@ export function street(lot) {
   for (const o of lot.obstacles) {
     if (o.kind === 'car') { const c = car(C.cars[(n++ * 3 + (n >> 2)) % 5]); c.scale.set(o.l / 4.4, 1, o.w / 1.9); g.add(put(c, o.x, o.y, o.yaw)); }
     else if (o.kind === 'taxi' && !o.rival) { const c = car(C.taxi, { taxi: true, lit: true }); g.add(put(c, o.x, o.y, o.yaw)); taxis.push([c, o.x]); }
-    else if (o.kind === 'kerb' && o.w > 1) { const m = flat(o.l, o.w, ground('pavement'), o.x, o.y, 0, 0.13); m.receiveShadow = true; g.add(m, new T.Mesh(new T.BoxGeometry(o.l, 0.125, o.w).translate(o.x, 0.0625, -o.y), new T.MeshLambertMaterial({ color: '#8b8894' }))); }
-    else { const m = new T.Mesh(o.kind === 'kerb' ? new T.BoxGeometry(o.l, 0.2, o.w) : new T.CylinderGeometry(0.15, 0.17, 0.9, 12), new T.MeshLambertMaterial({ color: '#8b8894' })); m.position.y = o.kind === 'kerb' ? 0.1 : 0.45; g.add(put(m, o.x, o.y, o.yaw)); }
+    else if (o.kind === 'kerb' && o.w > 1) { const m = flat(o.l, o.w, ground('pavement'), o.x, o.y, 0, 0.13); m.receiveShadow = true; g.add(m, new T.Mesh(new T.BoxGeometry(o.l, 0.125, o.w).translate(o.x, 0.0625, -o.y), new T.MeshLambertMaterial({ color: '#7d7873' }))); }
+    else { const m = new T.Mesh(o.kind === 'kerb' ? new T.BoxGeometry(o.l, 0.2, o.w) : new T.CylinderGeometry(0.15, 0.17, 0.9, 12), new T.MeshLambertMaterial({ color: '#7d7873' })); m.position.y = o.kind === 'kerb' ? 0.1 : 0.45; g.add(put(m, o.x, o.y, o.yaw)); }
   }
   if (lot.rival) { g.rival = car(C.taxi, { taxi: true, lit: true }); g.rival.visible = false; g.add(g.rival); }
   g.taxis = taxis; return g;
