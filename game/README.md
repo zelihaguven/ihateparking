@@ -28,7 +28,9 @@ the space and at most 22° crooked. The Python missions ask for 80% and 15°.
 What differs from the Python missions:
 
 - The code only parks. It does not drive in traffic.
-- The car knows its exact position. The published 97/100 result does not have that help.
+- The car knows its exact position. The published 99/100 result does not have that help.
+- When it explores, it does not stick to the direction it chose, as the Python version does. In a single street that
+  sent it out of the street and round the block.
 - It can be handed over touching something, so it may start by easing out with a smaller margin.
 - The streets are parallel parking only, and they are picked, so this is not a benchmark. Five of the eight have a
   single gap of about 7 m, four of those with a double-parked car across from it. I tried about 200 such streets and

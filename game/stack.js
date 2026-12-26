@@ -14,7 +14,7 @@ const hyp = (x, y) => Math.sqrt(x * x + y * y);
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const pyround = x => { const f = Math.floor(x), d = x - f; return d < 0.5 ? f : d > 0.5 ? f + 1 : f % 2 ? f + 1 : f; };
-const arange = (a, b, s) => { const n = Math.max(0, Math.ceil((b - a) / s)), out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = a + i * s; return out; };
+const arange = (a, b, s) => { const n = Math.max(0, Math.ceil((b - a) / s)), d = a + s - a, out = new Float64Array(n); for (let i = 0; i < n; i++) out[i] = a + i * d; return out; }; // d: as numpy steps, to the last digit
 const pose = (x, y, yaw) => ({ x, y, yaw });
 
 const VEHICLE = { length: 4.4, width: 1.9, wheelbase: 2.7, rearOverhang: 0.7, maxSteering: rad(32) };
@@ -105,6 +105,14 @@ class Grid {
       }
     }
     for (const k of hitCells) { this.seen[k] = 1; this.odds[k] = Math.min(4, this.odds[k] + 0.85); }
+  }
+  recentre() { // slide the window over what was seen, once that reaches its edge; nothing seen is dropped
+    let c0 = N, c1 = -1, r0 = N, r1 = -1; for (let k = 0; k < N * N; k++) if (this.seen[k]) { const r = Math.floor(k / N), c = k - r * N; if (c < c0) c0 = c; if (c > c1) c1 = c; if (r < r0) r0 = r; if (r > r1) r1 = r; }
+    if (c1 < 0 || (Math.min(r0, c0) > 0 && Math.max(r1, c1) < N - 1)) return;
+    const dr = Math.floor((N - 1 - r0 - r1) / 2), dc = Math.floor((N - 1 - c0 - c1) / 2); if (!dr && !dc) return;
+    const odds = new Float32Array(N * N), seen = new Uint8Array(N * N);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const k = r * N + c, j = (r + dr) * N + c + dc; odds[j] = this.odds[k]; seen[j] = this.seen[k]; }
+    this.odds = odds; this.seen = seen; this.x0 -= dc * RES; this.y0 -= dr * RES;
   }
   touches(p, margin) { // an occupied cell under the footprint? (MapWorld.collides without building one)
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [cx, cy] = footprintCentre(p), al = HL + margin + RES / 2, ac = HW + margin + RES / 2, R = hyp(al, ac), hi = Math.fround(0.6);
@@ -279,11 +287,12 @@ function reedsShepp(start, goal, radius) {
   }
   return paths.sort((a, b) => a.length - b.length);
 }
-function samplePath(start, path, step) {
+/* stride: only every so many of the same samples, segment ends always included. */
+function samplePath(start, path, step, stride = 1) {
   const out = [], c = cos(start.yaw), s = sin(start.yaw), R = path.radius; let x = 0, y = 0, yaw = 0;
   path.lengths.forEach((len, i) => {
     const kind = path.types[i], n = Math.max(1, Math.ceil(Math.abs(len) / step)), curvature = kind === 'S' ? 0 : (kind === 'L' ? 1 : -1) / R;
-    for (let j = 1; j <= n; j++) { const [a, b, t] = advance(x, y, yaw, len / R * j / n, kind); out.push({ pose: pose(start.x + c * a * R - s * b * R, start.y + s * a * R + c * b * R, wrap(start.yaw + t)), gear: len > 0 ? 1 : -1, curvature }); }
+    for (let j = stride > 1 ? n % stride || stride : 1; j <= n; j += stride) { const [a, b, t] = advance(x, y, yaw, len / R * j / n, kind); out.push({ pose: pose(start.x + c * a * R - s * b * R, start.y + s * a * R + c * b * R, wrap(start.yaw + t)), gear: len > 0 ? 1 : -1, curvature }); }
     [x, y, yaw] = advance(x, y, yaw, len / R, kind);
   });
   return out;
@@ -295,7 +304,7 @@ const PARK_PLANNER = { ...PLANNER, maxExpansions: 12000 };
 const EXPLORE_PLANNER = { ...PLANNER, xyRes: 0.5, yawBins: 36, primitive: 0.8, sample: 0.2, maxExpansions: 4000, posTol: 1.2, yawTol: PI, extra: 200, radius: 4, interval: 15 };
 const RECOVERY_PLANNER = { ...PLANNER, maxExpansions: 12000, posTol: 1.2, yawTol: PI };
 const STEER = [-1, -0.5, 0, 0.5, 1].map(f => f * VEHICLE.maxSteering);
-function plan(world, start, goal, cfg) {
+function plan(world, start, goal, cfg, costLimit = Infinity) { // costLimit: stop once nothing cheaper can be expected
   if (world.collides(start)) return null;
   const clearance = world.collides(start, cfg.clearance) ? 0 : cfg.clearance, blocked = p => world.collides(p, clearance);
   if (blocked(goal)) {
@@ -310,10 +319,17 @@ function plan(world, start, goal, cfg) {
   const h = p => { const base = dist(p, goal) + 0.35 * Math.abs(wrap(goal.yaw - p.yaw)), g = field.lookup(p.x, p.y); return g === Infinity ? base : Math.max(base, g); };
   const key = (p, gear) => (((pyround(p.x / cfg.xyRes) + 4096) * 8192 + pyround(p.y / cfg.xyRes) + 4096) * cfg.yawBins + Math.floor(mod(p.yaw + PI, TAU) / TAU * cfg.yawBins) % cfg.yawBins) * 3 + gear + 1;
   const pathCost = (q, gear) => { const first = q.lengths[0] > 0 ? 1 : -1; return q.length + cfg.reverse * q.reverse + cfg.gearSwitch * q.switches + (gear && gear !== first ? cfg.gearSwitch : 0); };
+  // How long the last stretch of a curve into the goal can be. Most curves that fail do so there, between the cars.
+  const stretches = new Map(), intoGoal = (kind, gear, R) => {
+    const k = kind + gear + R; if (!stretches.has(k)) { const i = samplePath(goal, { lengths: [-gear * 15], types: [kind], radius: R }, 0.1).findIndex(m => blocked(m.pose)); stretches.set(k, i < 0 ? Infinity : (i + 1) * 0.1); }
+    return stretches.get(k);
+  };
   const shot = node => {
     for (const fraction of dist(node.p, goal) <= 3 ? [0.85, 1] : [0.85]) {
       const R = VEHICLE.wheelbase / Math.tan(VEHICLE.maxSteering * fraction);
       for (const q of reedsShepp(node.p, goal, R).map(q => [pathCost(q, node.gear), q]).sort((a, b) => a[0] - b[0]).slice(0, 4)) {
+        const len = q[1].lengths[q[1].lengths.length - 1], into = intoGoal(q[1].types[q[1].types.length - 1], len > 0 ? 1 : -1, R);
+        if (Math.abs(len) > into || samplePath(node.p, q[1], 0.1, 8).some(m => blocked(m.pose))) continue;
         const samples = samplePath(node.p, q[1], 0.1); if (samples.some(m => blocked(m.pose))) continue;
         const tail = []; let run = 0;
         samples.forEach((m, i) => {
@@ -331,7 +347,7 @@ function plan(world, start, goal, cfg) {
   heap.push(h(start), 0);
   let expanded = 0, end = -1, tail = null, tolerated = -1, limit = cfg.maxExpansions;
   while (heap.size && expanded < limit) {
-    const index = heap.pop(), node = nodes[index]; expanded++;
+    const index = heap.pop(), node = nodes[index]; if (heap.lastKey > costLimit) break; expanded++;
     const toGoal = dist(node.p, goal);
     if (exact && (toGoal <= cfg.radius || expanded % cfg.interval === 1) && (tail = shot(node))) { end = index; break; }
     if (toGoal <= cfg.posTol && Math.abs(wrap(goal.yaw - node.p.yaw)) <= cfg.yawTol) {
@@ -339,11 +355,10 @@ function plan(world, start, goal, cfg) {
       if (tolerated < 0) { tolerated = index; limit = Math.min(cfg.maxExpansions, expanded + cfg.extra); }
     }
     for (const gear of [1, -1]) for (const steer of STEER) {
-      const ds = gear * cfg.primitive / steps, turn = ds / VEHICLE.wheelbase * Math.tan(steer); let q = node.p, ok = true;
-      for (let i = 0; i < steps; i++) { q = pose(q.x + ds * cos(q.yaw), q.y + ds * sin(q.yaw), wrap(q.yaw + turn)); if (blocked(q)) { ok = false; break; } }
-      if (!ok) continue;
+      const ds = gear * cfg.primitive / steps, turn = ds / VEHICLE.wheelbase * Math.tan(steer), way = []; let q = node.p;
+      for (let i = 0; i < steps; i++) { q = pose(q.x + ds * cos(q.yaw), q.y + ds * sin(q.yaw), wrap(q.yaw + turn)); way.push(q); }
       const cost = node.cost + cfg.primitive * (1 + (gear < 0 ? cfg.reverse : 0)) + (node.gear && node.gear !== gear ? cfg.gearSwitch : 0) + cfg.steerChange * Math.abs(steer - node.steer);
-      const k = key(q, gear), old = best.get(k); if (old !== undefined && cost >= old) continue;
+      const k = key(q, gear), old = best.get(k); if ((old !== undefined && cost >= old) || way.reverse().some(blocked)) continue; // the costly check last
       best.set(k, cost); nodes.push({ p: q, cost, parent: index, gear, steer }); heap.push(cost + h(q), nodes.length - 1);
     }
   }
