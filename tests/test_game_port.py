@@ -95,5 +95,13 @@ def test_streets_of_the_game_can_be_parked_in():
     out = node("""const T=require('./game/streets.js');
         // LiDAR noise from a fixed seed: with fresh noise about 1 try in 27 stops without parking
         const noise=s=>()=>(s=s*16807%2147483647)/2147483647;
-        console.log(JSON.stringify(T.ROUNDS.slice(0,X).map(r=>{const lot=T.street(...r),m=B.mission(lot,lot.start,noise(7));return [m.outcome,m.parked]})))""", 3)
-    assert out == [["PARKED", True]] * 3
+        console.log(JSON.stringify(T.ROUNDS.slice(0,X).map(r=>{const lot=T.street(...r),m=B.mission(lot,lot.start,noise(7));return [m.outcome,m.parked]})))""", 5)
+    assert out == [["PARKED", True]] * 5
+
+
+def test_the_rival_taxi_touches_nothing_and_leaves_a_space():
+    out = node("""const T=require('./game/streets.js');
+        console.log(JSON.stringify(T.ROUNDS.filter(r=>r[4]?.rival).map(r=>{const lot=T.street(...r),w=new S.TrueWorld(lot),v=lot.rival,b=lot.bays[v.bay],end=S.footprintCentre(v.way.at(-1)),
+          clean=v.way.every(q=>!w.hit(q,0.05)),there=Math.hypot(end[0]-b.x,end[1]-b.y)<0.05;T.taken(lot);return [clean,there,lot.bays.some(o=>!o.occupied)]})))""", None)
+    assert len(out) >= 3
+    assert out == [[True, True, True]] * len(out)
