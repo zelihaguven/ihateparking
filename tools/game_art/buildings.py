@@ -270,7 +270,7 @@ def bake(name, out, parts, scene, size=2048):
     me.materials.clear(); me.materials.append(m)
     for p in me.polygons: p.material_index = 0; p.use_smooth = False
     bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"), use_selection=True, export_normals=False, export_image_format="WEBP", export_image_quality=80, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"), use_selection=True, export_normals=False, export_image_format="NONE", export_yup=True); img.file_format = "WEBP"; img.save(filepath=str(out / f"{name}.webp"), quality=80)
     print(name, len(me.polygons), "triangles", (out / f"{name}.glb").stat().st_size // 1024, "KB")
 
 
