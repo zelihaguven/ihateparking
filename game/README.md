@@ -61,7 +61,8 @@ What differs from the Python missions:
 
 Four cars, first to the finish line, on any of the three roads. *Race* starts within seconds: whoever
 presses it at the same time is in the same race, and Abi, Teyze and Kurye take the empty seats.
-*Race a friend* makes a link to a room of your own.
+*Race a friend* shows a code of four letters: a friend opens the link or types the code. The last letter also
+says which road it is. The race waits until you are back from the app you sent the link with.
 
 - Players tell each other where their car is ten times a second through two public MQTT brokers
   (HiveMQ and EMQX), both at once. No accounts, no names, no chat. Without them the race still runs,

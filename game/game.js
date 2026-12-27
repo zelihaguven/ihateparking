@@ -144,12 +144,12 @@ async function share() {
 /* ---------- the race ---------- */
 const SEAT = [['#6ff5e4', 'hatch'], ['#a97bff', 'sedan'], ['#fff1c9', 'van'], ['#7db4ff', 'hatch']], ORDER = [2, 3, 0, 1], world2 = () => ({ main, cut, traffic, parked, finish: S_FINISH });
 const cars4 = SEAT.map(([colour, kind]) => { const g = makeCar(colour, { kind, lit: true }), t = tag(colour), glow = ground(new T.MeshBasicMaterial({ map: softDot, color: colour, transparent: true, opacity: 0.35, depthWrite: false, blending: T.AdditiveBlending }), 8, 5, 0.15); g.add(t, glow); g.name4 = t; g.visible = false; scene.add(g); return g; });
-const begin = () => { if (invited) { const r = invited; invited = null; enterRace(r); } else road(); };
+const begin = () => { if (invited) { const r = invited; invited = null; joinRoom(r); } else road(); };
 function endRace() { race?.lobby?.quit(); race = null; line.visible = false; cars4.forEach(g => { g.visible = false; }); $('count').textContent = ''; }
 async function enterRace(room = null) {
   Sound.wake(); if (phase === 'title') Sound.ignition(); endRace(); if (phase === 'end') build(); reset(); boost = 0.5; here = S_AGAIN + 12; const r = race = { room, lobby: null, others: [], mine: { seat: 2, me: true, name: 'You', on: 'main', s: here, d: -1.65, v: 0, done: 0 }, ids: [], startAt: null, count: 9, place: 0, said: -9, sent: 0, over: 0 };
-  line.visible = true; seat([]); fill(); traffic.forEach(c => { if (c.dir > 0 && c.s < here + 70) c.s = -99; }); snap = true; show('grid'); $('waiting').textContent = 'Looking for other drivers'; $('invite').textContent = room ? 'Start without them' : 'Race a friend';
-  const online = await Net.connect(); if (race !== r) return; if (!online) { r.offline = true; r.startAt = performance.now() + 4000; return; }
+  line.visible = true; seat([]); fill(); traffic.forEach(c => { if (c.dir > 0 && c.s < here + 70) c.s = -99; }); snap = true; show('grid'); $('waiting').textContent = 'Looking for other drivers'; $('code').textContent = room ?? ''; $('send').textContent = 'Send link'; $('typed').value = '';
+  let online = await Net.connect(); while (room && !online && race === r && !r.startAt) { r.cut = true; await new Promise(f => setTimeout(f, 1000)); online = race === r && !r.startAt && await Net.connect(); } if (race !== r || r.startAt) return; if (!online) { r.offline = true; r.startAt = performance.now() + 4000; return; }
   r.lobby = Net.enter({ road: place_, room, wait: Race.WAIT, seats: Race.SEATS, changed: () => {}, state: o => news(r, o) });
 }
 /* who sits where: people first, in the order everybody agrees on, then my drivers */
@@ -168,7 +168,7 @@ const keeper = r => [Net.me, ...r.others.filter(o => o.id && performance.now() -
 function stepRace(dt) {
   const r = race, now = performance.now(), W2 = world2(), mine = r.mine; if (phase === 'grid') {
     const left = r.lobby ? r.lobby.left() : r.startAt && r.startAt - now, ids = r.lobby?.list() ?? []; if (r.lobby && ids.join() !== r.ids.join() && ids.includes(Net.me)) seat(ids);
-    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (r.room && r.lobby ? 'Waiting for your friend. Keep this page open.' : 'Looking for other drivers') : sec > 3 ? `${r.lobby?.full ? 'That race is full. ' : ''}${others > 0 ? plural(others, 'driver') + ' joined. ' : ''}Racing in ${sec}` : ''; $('invite').hidden = left !== null && (sec <= 3 || !!r.room);
+    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (!r.room ? 'Looking for other drivers' : r.lobby ? 'Waiting for your friend' : r.cut ? 'Could not connect. Trying again' : 'Connecting') : sec > 3 ? `${r.lobby?.full ? 'That race is full\n' : others < 1 ? '' : r.room ? (others > 1 ? `${others} friends are here\n` : 'Your friend is here\n') : plural(others, 'driver') + ' joined\n'}Racing in ${sec}` : ''; const wait = !!r.room && left === null; if ($('room').hidden === wait) { $('room').hidden = !wait; $('typed').blur(); }
     if (sec !== null && sec <= Race.COUNT && sec !== r.count && sec > 0) { r.count = sec; shout(String(sec), 900); Sound.message(); }
     if (left !== null && left <= 0) { show('road'); shout('GO!', 900); Sound.horn({ far: 0.1 }); trip = 0; r.others.forEach(o => { o.heard = now; }); }
   } else {
@@ -182,7 +182,7 @@ function stepRace(dt) {
     if (now - r.sent > 100 && r.lobby) { r.sent = now; r.lobby.tell({ r: write(mine), n: keep ? r.others.filter(o => !o.id).map(o => [o.seat, ...write(o)]) : undefined }); }
     if (mine.done) { if (phase === 'road') { shout(place === 1 ? 'YOU WON!' : `${Race.NTH[place - 1]}!`, 1500); show('result'); setTimeout(() => $('rematch').focus({ preventScroll: true }), 50); $('shout').classList.remove('on'); } held.clear(); if (S_FINISH + 52 - mine.s < speed * speed / 28 + 2) held.add('brake'); board(table, place); }
   }
-  r.others.forEach(o => { o.p = Race.pose(o, W2); put(o.g, o.p.x, o.p.y, o.p.yaw); o.g.name4.visible = phase !== 'result' && cos(me.yaw) * (o.p.x - me.x) + sin(me.yaw) * (o.p.y - me.y) > -1; }); // no name in front of the camera
+  r.others.forEach(o => { o.p = Race.pose(o, W2); put(o.g, o.p.x, o.p.y, o.p.yaw); o.g.name4.visible = phase !== 'result' && $('room').hidden && cos(me.yaw) * (o.p.x - me.x) + sin(me.yaw) * (o.p.y - me.y) > -1; }); // no name in front of the camera
 }
 function board(table, place) {
   const key = table.map(o => o.name + (o.done ? o.done.toFixed(1) : '')).join(); if (key === race.key) return; race.key = key; $('place').textContent = place === 1 ? 'You won!' : Race.NTH[place - 1];
@@ -194,10 +194,11 @@ function rub(q) { // two racers side by side push each other, nobody is thrown o
   if (trip - rubbed > 0.6 || trip < rubbed) { rubbed = trip; Sound.crash(1); if (!calm) shake = 0.3; if (!o.id) { o.think = 0.3; o.lane = o.d + side * 1.6; } }
   if (along > 2.6 && speed > o.v) speed = max(0, o.v - 0.5); else if (along < -2.6 && !o.id) o.v = min(o.v, max(0, speed - 0.5)); return { ...q, x: q.x + sin(q.yaw) * side * 0.18, y: q.y - cos(q.yaw) * side * 0.18 };
 }
-async function invite() {
-  if (race.room) return race.lobby?.hurry(); const room = Net.code(), here2 = /^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.href.split('#')[0] : 'https://ihateparking.dumpzgo.com/', url = `${here2}#race-${room}-${place_}`; const sent = navigator.share ? navigator.share({ text: 'Race me to a parking space.', url }) : navigator.clipboard.writeText(url).then(() => shout('Link copied', 1500));
-  enterRace(room); try { await sent; } catch (e) { if (e.name !== 'AbortError') prompt('Send this link to your friend', url); }
+async function sendLink() {
+  const here2 = /^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.href.split('#')[0] : 'https://ihateparking.dumpzgo.com/', url = `${here2}#race-${race.room}`;
+  try { if (navigator.share) await navigator.share({ text: 'Race me to a parking space.', url }); else { await navigator.clipboard.writeText(url); $('send').textContent = 'Link copied'; } } catch (e) { if (e.name !== 'AbortError') prompt('Send this link to your friend', url); }
 }
+function joinRoom(code) { const k = Net.roadOf(code); if (k !== place_) { endRace(); travel(k); title(); } enterRace(code); }
 
 /* ---------- talking to the car's computer ---------- */
 function scan() { scanning = true; post({ type: 'scan', id, pose: me, t: clock + codeClock, auto: phase === 'auto' }); }
@@ -326,7 +327,9 @@ function frame(now) {
 const at2 = new T.Vector3();
 
 /* ---------- controls ---------- */
-$('go').onclick = begin; $('race').onclick = $('race2').onclick = () => enterRace(); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('invite').onclick = invite; $('watch').onclick = straight; $('help').onclick = () => { if (phase === 'park') auto(); }; $('again').onclick = again; $('share').onclick = share;
+$('go').onclick = begin; $('race').onclick = $('race2').onclick = () => enterRace(); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('friend').onclick = () => enterRace(Net.invitation(place_)); $('send').onclick = sendLink; $('alone').onclick = () => { if (race.lobby) race.lobby.hurry(); else race.startAt = performance.now() + 3200; }; $('leave').onclick = () => { endRace(); title(); };
+$('typed').oninput = e => { const c = e.target.value = Net.clean(e.target.value); if (c.length === 4 && c !== race?.room) { e.target.blur(); joinRoom(c); } };
+ $('watch').onclick = straight; $('help').onclick = () => { if (phase === 'park') auto(); }; $('again').onclick = again; $('share').onclick = share;
 $('speed').onclick = () => { turbo = { 1: 4, 4: 8, 8: 1 }[turbo]; $('speed').textContent = `${turbo}x speed`; }; $('sound').onclick = () => { sound = !sound; Sound.mute(!sound); $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
 $('how').onclick = () => { held.clear(); $('about').showModal(); }; $('close').onclick = () => $('about').close();
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'brake', ShiftLeft: 'turbo', ShiftRight: 'turbo' };
@@ -340,5 +343,5 @@ base.onpointerup = base.onpointercancel = base.onlostpointercapture = () => move
 function controls(joystick) { document.documentElement.classList.toggle('joystick', joystick); $('mode').textContent = joystick ? 'Use arrows' : 'Use joystick'; held.clear(); if (joystick) move(0, 0); else stick = null; try { localStorage.controls = joystick ? 'joystick' : 'arrows'; } catch { /* private window */ } }
 $('mode').onclick = () => controls(!stick); { let last; try { last = localStorage.controls; } catch { /* private window */ } controls(last === 'joystick'); }
 
-PLACES.forEach((p, i) => { const b = document.createElement('button'); b.textContent = p.name; b.onclick = () => { if (i === place_) return; travel(i); title(); }; $('places').append(b); }); travel(0); traffickers(); build(); resize(); title(); { const m = location.hash.match(/^#race-([A-Z2-9]{6})-([0-2])$/); if (m) { invited = m[1]; travel(+m[2]); title(); $('where').textContent = 'Race your friend'; } } requestAnimationFrame(frame); Sound.fetchAll();
+PLACES.forEach((p, i) => { const b = document.createElement('button'); b.textContent = p.name; b.onclick = () => { if (i === place_) return; travel(i); title(); }; $('places').append(b); }); travel(0); traffickers(); build(); resize(); title(); addEventListener('hashchange', () => location.reload()); { const m = location.hash.match(/^#race-(\w{4})$/); if (m && Net.clean(m[1]) === m[1]) { invited = m[1]; travel(Net.roadOf(invited)); title(); $('where').textContent = 'Race your friend'; } } requestAnimationFrame(frame); Sound.fetchAll();
 window.GAME = { eye, body, tick: () => { stepHuman(); moveTraffic(DT); }, memory: () => [gl.info.memory.geometries, gl.info.memory.textures], state: () => ({ phase, me, speed, here, bumps, clock, codeClock, left, waiting, scanning, round: round_, near, combo, boost, boosting, trip, on: route === cut ? 'cut' : 'main', you, code, place: PLACES[place_].name, stick, calls: gl.info.render.calls, tris: gl.info.render.triangles }), put: (p, on = 'main') => { take(on === 'cut' ? cut : main); me = { ...p }; speed = 0; here = route.find(me).s; snap = true; }, lot: () => lot, race: () => race, enterRace, moveTraffic, stepRace, finishAt: () => S_FINISH, grid: () => S_AGAIN + 12, rival: () => rival, start: k => { round_ = k; build(); }, get route() { return route; }, get main() { return main; }, get cut() { return cut; }, traffic, parked, hold: k => held.add(k), drop: () => held.clear() };

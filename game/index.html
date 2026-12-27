@@ -26,13 +26,16 @@
 <div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
 
 <div id="places" role="group" aria-label="Where to"></div>
-<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="watch">Let my code park it</button></div>
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="friend">Race a friend</button><button id="watch">Let my code park it</button></div>
 <button id="help">I give up. You park it.</button>
 <div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
 
 <div id="stick" role="application" aria-label="Joystick: push up to go, down to back up, sideways to steer"><i></i></div>
 
-<div id="lobby"><p id="waiting" role="status"></p><button id="invite">Race a friend</button></div>
+<div id="lobby"><p id="waiting" role="status"></p>
+  <div id="room" hidden><p>Your code</p><b id="code"></b><p>Your friend opens the link, or types this code.</p>
+    <footer><button id="send">Send link</button><button id="alone">Race without them</button><button id="leave">Back</button></footer>
+    <label for="typed">Got a code from a friend?</label><input id="typed" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></div></div>
 <section id="result"><b id="place"></b><ol id="table"></ol><footer><button id="rematch">Race again</button><button id="park">Now park it</button></footer></section>
 
 <section id="end">
