@@ -25,7 +25,8 @@ for (; t < 200 && !all.every(r => r.done); t += 0.05) {
   for (const a of all) for (const b of all) if (a.seat < b.seat && a.on === b.on && !a.done && !b.done && Math.abs(a.s - b.s) < 4 && Math.abs(a.d - b.d) < 1.6) touching++;
 }
 const order = Race.order(all, world).map(r => r.done), on = (on, s) => Race.progress({ on, s }, world);
-console.log(JSON.stringify({ done: all.map(r => r.done), order, touching, knocks, middle: on('cut', 420), after: on('cut', 560), off: all.map(r => r.d) }));
+const tie = Race.order([{ seat: 3, done: 68.75, on: 'main', s: 1050 }, { seat: 1, done: 68.75, on: 'main', s: 1001 }], world).map(r => r.seat);
+console.log(JSON.stringify({ tie, done: all.map(r => r.done), order, touching, knocks, middle: on('cut', 420), after: on('cut', 560), off: all.map(r => r.d) }));
 """
 
 
@@ -38,3 +39,4 @@ def test_computer_drivers_finish_in_traffic():
     assert result["touching"] < 20 and result["knocks"] <= 6, result
     assert result["middle"] == 450 and result["after"] == 620  # half of the short cut is half of the long way
     assert all(abs(d) < 5 for d in result["off"])
+    assert result["tie"] == [1, 3]  # the same on every screen, wherever the cars have rolled to

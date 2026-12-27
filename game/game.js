@@ -175,9 +175,9 @@ function stepRace(dt) {
     const c = Stack.footprintCentre(me), f = route.find({ x: c[0], y: c[1] }, here); Object.assign(mine, { on: route === cut ? 'cut' : 'main', s: f.s, d: f.d, v: speed }); const all = [mine, ...r.others], keep = keeper(r) === Net.me, people = all.filter(o => (o.me || o.id) && !o.done), front = people.length ? people.reduce((a, o) => a + Race.progress(o, W2), 0) / people.length : null;
     for (const o of r.others) {
       if (o.id && !o.done && now - o.heard > 3000) { Object.assign(o, Race.CREW[0], { name: o.name, id: null, news: null, turbo: 0.5 }); } // it left: one of my drivers takes the wheel
-      if (o.id || !keep) { if (o.news) Race.follow(o, dt, W2); else if (!o.id) Race.drive(o, dt, W2, all); } else { Race.drive(o, dt, W2, all, front === null ? 0 : front - Race.progress(o, W2)); if (!o.done && o.on === 'main' && o.s >= S_FINISH) o.done = trip; }
+      if (o.id || !keep) { if (o.news) Race.follow(o, dt, W2); else if (!o.id) Race.drive(o, dt, W2, all); } else { Race.drive(o, dt, W2, all, front === null ? 0 : front - Race.progress(o, W2)); if (!o.done && o.on === 'main' && o.s >= S_FINISH) o.done = round(trip * 100) / 100; }
     }
-    if (!mine.done && mine.on === 'main' && mine.s >= S_FINISH) { mine.done = trip; r.over = now; }
+    if (!mine.done && mine.on === 'main' && mine.s >= S_FINISH) { mine.done = round(trip * 100) / 100; r.over = now; }
     const table = Race.order(all, W2), place = table.indexOf(mine) + 1; if (!mine.done && r.place && place !== r.place && now - r.said > 1600) { const o = table[place < r.place ? place : place - 2]; r.said = now; if (o && trip > 3) shout(place < r.place ? `Past ${o.name}` : `${o.name} got past`, 1100); } r.place = place; $('count').textContent = mine.done ? '' : Race.NTH[place - 1];
     if (now - r.sent > 100 && r.lobby) { r.sent = now; r.lobby.tell({ r: write(mine), n: keep ? r.others.filter(o => !o.id).map(o => [o.seat, ...write(o)]) : undefined }); }
     if (mine.done) { if (phase === 'road') { shout(place === 1 ? 'YOU WON!' : `${Race.NTH[place - 1]}!`, 1500); show('result'); setTimeout(() => $('rematch').focus({ preventScroll: true }), 50); $('shout').classList.remove('on'); } held.clear(); if (S_FINISH + 52 - mine.s < speed * speed / 28 + 2) held.add('brake'); board(table, place); }
