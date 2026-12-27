@@ -37,7 +37,7 @@ const say = (topic, o) => { const m = JSON.stringify({ i: ME, q: ++count, ...o }
 export function enter({ road, room, wait, seats, changed, state }) {
   const open = !room, lobby = `open${road}`, people = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, born = now(), offers = [], sent = 0;
   const left = () => startAt === null ? null : max(0, startAt - now()), host = () => [...people.keys(), ME].sort()[0] === ME, list = () => final ?? [ME, ...people.keys()].sort().slice(0, seats);
-  const move = to => { if (here) leave(here); people.clear(); here = to; born = now(); join(here); };
+  const move = to => { if (here) { say(here, { k: 'bye' }); leave(here); } people.clear(); here = to; born = now(); join(here); };
   hears = (topic, o) => {
     if (closed) return;
     if (topic === lobby && o.k === 'offer' && OK.test(o.r) && o.left > 2500 && o.left < 60000) { if (!here) offers.push(o); else if (open && !people.size && o.r < here && !final) { startAt = null; move(o.r); } return; }
