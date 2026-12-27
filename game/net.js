@@ -3,6 +3,7 @@
  * positions are sent. Anybody can write to a public broker, so everything that comes in is checked. */
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], BASE = 'ihateparking/r1/', text = new TextEncoder(), plain = new TextDecoder();
 const { max, min, random, floor } = Math, now = () => performance.now(), LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const nameOf = s => typeof s === 'string' ? [...s.normalize('NFC').replace(/[^\p{L}\p{N} '.-]/gu, '').replace(/ +/g, ' ').trimStart()].slice(0, 12).join('') : ''; // a name from another player is checked like everything else
 export const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETTERS[b % LETTERS.length]).join(''), me = code(10), ME = me, roadOf = c => LETTERS.indexOf(c.at(-1)) % 3, clean = s => [...s.toUpperCase()].filter(c => LETTERS.includes(c)).join('').slice(0, 4), OK = /^[A-Z2-9]{4,10}$/;
 
 /* ---------- as much of MQTT 3.1.1 as we need: connect, subscribe, publish without receipt ---------- */
@@ -42,8 +43,8 @@ export function invitation(road) { let c; do c = code(4); while (roadOf(c) !== r
 /* ---------- a room: who is here, when it starts ----------
  * The one with the lowest name keeps the clock; if it goes, the next one goes on with the same clock.
  * room = null: any race that is about to start on this road, or a new one. Otherwise a friend's room, which waits for somebody. */
-export function enter({ road, room, wait, seats, changed, state }) {
-  const open = !room, lobby = `open${road}`, people = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, born = now(), offers = [], sent = 0;
+export function enter({ road, room, wait, seats, name = () => '', changed, state }) {
+  const open = !room, lobby = `open${road}`, people = new Map(), names = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, born = now(), offers = [], sent = 0;
   const left = () => startAt === null ? null : max(0, startAt - now()), host = () => [...people.keys(), ME].sort()[0] === ME, list = () => final ?? [ME, ...people.keys()].sort().slice(0, seats);
   const move = to => { if (here) { say(here, { k: 'bye' }); leave(here); } people.clear(); here = to; born = now(); join(here); };
   hears = (topic, o) => {
@@ -52,7 +53,7 @@ export function enter({ road, room, wait, seats, changed, state }) {
     if (topic !== here) return;
     if (o.k === 'bye') { people.delete(o.i); changed(); return; }
     if (o.k === 'here' && !final) {
-      const fresh = !people.has(o.i); if (fresh && people.size >= 12) return; people.set(o.i, now()); const lowest = [...people.keys(), ME].sort()[0], given = typeof o.left === 'number' && o.left >= 0 && o.left < 60000 ? o.left : null;
+      const fresh = !people.has(o.i); if (fresh && people.size >= 12) return; people.set(o.i, now()); if (!open) names.set(o.i, nameOf(o.n)); const lowest = [...people.keys(), ME].sort()[0], given = typeof o.left === 'number' && o.left >= 0 && o.left < 60000 ? o.left : null;
       if (given !== null && (startAt === null || lowest === o.i)) startAt = now() + given; if (lowest === o.i && given !== null && given < 900 && Array.isArray(o.seats) && o.seats.every(x => OK.test(x))) final = o.seats.slice(0, seats); if (fresh) changed();
     }
     if (o.k === 's') state(o);
@@ -64,8 +65,8 @@ export function enter({ road, room, wait, seats, changed, state }) {
     if (!list().includes(ME)) { full = !open; final = null; startAt = now() + wait * 1000; move(code()); } // one too many: a race of my own, which others can join
     if (startAt === null && people.size && now() - born > 900 && host()) startAt = now() + wait * 1000; // a friend is here
     if (startAt === null && open && now() - born > 2500) startAt = now() + 3000; // the race we wanted to join is gone
-    if (host() && left() !== null && left() < 900) final ??= list(); if (!open && startAt === null && !people.size && tick++ % 4) return; say(here, { k: 'here', left: left(), seats: final ?? undefined });
+    if (host() && left() !== null && left() < 900) final ??= list(); if (!open && startAt === null && !people.size && tick++ % 4) return; say(here, { k: 'here', left: left(), seats: final ?? undefined, n: open ? undefined : name() || undefined }); // strangers do not get my name
     if (open && host() && people.size + 1 < seats && left() > 2500 && now() - sent > 400) { sent = now(); say(lobby, { k: 'offer', r: here, left: left(), n: people.size + 1 }); }
   }, 250);
-  return { left, list, get room() { return here; }, get full() { return full; }, people: () => people.size, hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); closed = true; clearInterval(clock); hears = null; } };
+  return { left, list, get room() { return here; }, get full() { return full; }, name: i => names.get(i) ?? '', hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); closed = true; clearInterval(clock); hears = null; } };
 }

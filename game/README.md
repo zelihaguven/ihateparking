@@ -65,7 +65,8 @@ presses it at the same time is in the same race, and Abi, Teyze and Kurye take t
 says which road it is. The race waits until you are back from the app you sent the link with.
 
 - Players tell each other where their car is ten times a second through two public MQTT brokers
-  (HiveMQ and EMQX), both at once. No accounts, no names, no chat. Without them the race still runs,
+  (HiveMQ and EMQX), both at once. No accounts, no chat. The name you type only goes to a friend's
+  race, never to strangers. Without them the race still runs,
   against the computer drivers.
 - Every player has their own traffic. When somebody else drives into one of your cars, it is thrown aside.
 - One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.

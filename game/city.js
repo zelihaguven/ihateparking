@@ -83,7 +83,7 @@ const trimLike = new T.MeshLambertMaterial({ vertexColors: true });
 /* a name over a car */
 export function tag(colour) {
   const map = canvas(512, 128, () => {}), s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(4.4, 1.1, 1); s.position.y = 2.7; let now = '';
-  s.write = text => { if (text === now) return; now = text; const q = map.image.getContext('2d'); q.clearRect(0, 0, 512, 128); q.font = '84px Anton'; q.textAlign = 'center'; q.lineWidth = 18; q.lineJoin = 'round'; q.strokeStyle = '#140d33'; q.strokeText(text, 256, 96); q.fillStyle = colour; q.fillText(text, 256, 96); map.needsUpdate = true; }; return s;
+  s.write = text => { if (text === now) return; now = text; const q = map.image.getContext('2d'); q.clearRect(0, 0, 512, 128); q.font = '84px Anton'; q.textAlign = 'center'; q.lineWidth = 18; q.lineJoin = 'round'; q.strokeStyle = '#140d33'; q.strokeText(text, 256, 96, 480); q.fillStyle = colour; q.fillText(text, 256, 96, 480); map.needsUpdate = true; }; return s;
 }
 
 /* ---------- the city ---------- */
