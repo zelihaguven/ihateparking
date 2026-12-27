@@ -25,6 +25,9 @@ python3 -m http.server --directory game 8000
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `race.js` | The race: rules and the three computer drivers |
+| `net.js` | Racing against other people, without a server of our own |
+| `sound.js`, `sound/` | What you hear: engine, traffic, horns, rain, all from CC0 recordings ([list](sound/README.md)) |
 | `lib/`, `fonts/` | three.js and its GLTFLoader (MIT), Anton and Archivo (OFL) |
 
 The parking is a JavaScript port of the Python stack. `tests/test_game_port.py` gives both the same
@@ -36,6 +39,7 @@ the space and at most 22° crooked. The Python missions ask for 80% and 15°.
 The houses and cars are modelled by Python scripts in Blender. The night light is worked out once there and stored in
 each house's texture, so the browser only has to draw it. To make them again: `pip install bpy pillow numpy fonttools`, then
 `python tools/game_art/buildings.py OUT FONT.ttf`, `cars.py OUT` and `ground.py OUT`.
+The sounds are cut by `python tools/game_art/sounds.py RECORDINGS game/sound`.
 
 What differs from the Python missions:
 
@@ -52,3 +56,16 @@ What differs from the Python missions:
   game's rule, not for the Python one.
 - Slanted spaces are left out: the code parked in 2 of 5 tries.
 - The code takes over 8 m or more into the street. From the very start of it, it misses short gaps more often.
+
+## The race
+
+Four cars, first to the finish line, on any of the three roads. *Race* starts within seconds: whoever
+presses it at the same time is in the same race, and Abi, Teyze and Kurye take the empty seats.
+*Race a friend* makes a link to a room of your own.
+
+- Players tell each other where their car is ten times a second through two public MQTT brokers
+  (HiveMQ and EMQX), both at once. No accounts, no names, no chat. Without them the race still runs,
+  against the computer drivers.
+- Every player has their own traffic. When somebody else drives into one of your cars, it is thrown aside.
+- One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.
+- The brokers are free test services without any promise. Many players would need a server of our own.

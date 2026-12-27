@@ -70,6 +70,22 @@ function fork(world, solid) {
   for (const d of [7, -7]) solid.push(tube(0.16, 0.2, 8.6, ...up(d, 4.3), '#3a3846', 10)); solid.push(tint(moved(new T.BoxGeometry(0.25, 0.25, 14), ...up(0, 8.6), 0, p.yaw), '#3a3846'));
 }
 
+/* the end of a race: a chequered line and a banner over it */
+export function finish(s) {
+  const g = new T.Group(), p = main.at(s), chequer = canvas(256, 64, (q, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(x * 16, y * 16, 16, 16); } });
+  g.add(flat(12, 3, new T.MeshLambertMaterial({ map: chequer, emissive: '#fff', emissiveMap: chequer, emissiveIntensity: 0.25 }), p.x, p.y, p.yaw - PI / 2, 0.05));
+  const map = canvas(1024, 170, (q, w, h) => { q.fillStyle = C.pink; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '130px Anton'; q.fillText('FINISH', w / 2, 134); for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) for (const e of [0, w - 228]) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(e + x * 57, y * 57, 57, 57); } });
+  const banner = new T.Mesh(new T.PlaneGeometry(13.4, 2.2), new T.MeshBasicMaterial({ map, toneMapped: false })); banner.position.set(p.x, 6.6, -p.y); banner.rotation.y = p.yaw - PI / 2; g.add(banner);
+  for (const d of [6.8, -6.8]) { const q = main.at(s, d); g.add(new T.Mesh(tube(0.16, 0.2, 7.8, q.x, 3.9, -q.y, '#3a3846', 10), trimLike)); }
+  return g;
+}
+const trimLike = new T.MeshLambertMaterial({ vertexColors: true });
+/* a name over a car */
+export function tag(colour) {
+  const map = canvas(512, 128, () => {}), s = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })); s.scale.set(4.4, 1.1, 1); s.position.y = 2.7; let now = '';
+  s.write = text => { if (text === now) return; now = text; const q = map.image.getContext('2d'); q.clearRect(0, 0, 512, 128); q.font = '84px Anton'; q.textAlign = 'center'; q.lineWidth = 18; q.lineJoin = 'round'; q.strokeStyle = '#140d33'; q.strokeText(text, 256, 96); q.fillStyle = colour; q.fillText(text, 256, 96); map.needsUpdate = true; }; return s;
+}
+
 /* ---------- the city ---------- */
 export function city(scene) {
   const rnd = seeded(5), solid = [], shine = [], world = new T.Group(); scene.add(world);
