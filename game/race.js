@@ -15,7 +15,7 @@ export const racer = (seat, from, who) => ({ seat, on: 'main', ...slot(seat, fro
 
 /* how far along the race a place on either road is, measured on the main road */
 export const progress = (r, { main, cut }) => r.on === 'main' ? r.s : r.s < cut.from ? r.s : r.s > cut.to ? r.s - cut.to + main.to : main.from + (r.s - cut.from) / (cut.to - cut.from) * (main.to - main.from);
-export const order = (all, roads) => [...all].sort((a, b) => (a.done || 1e9) - (b.done || 1e9) || progress(b, roads) - progress(a, roads));
+export const order = (all, roads) => [...all].sort((a, b) => (a.done || 1e9) - (b.done || 1e9) || (a.done ? a.seat - b.seat : progress(b, roads) - progress(a, roads))); // a tie: the same order on every screen
 
 /* everything on this racer's road that it could run into: { s, d, v along the road, it } */
 function around(r, { traffic, parked }, all) {
