@@ -168,7 +168,7 @@ const keeper = r => [Net.me, ...r.others.filter(o => o.id && performance.now() -
 function stepRace(dt) {
   const r = race, now = performance.now(), W2 = world2(), mine = r.mine; if (phase === 'grid') {
     const left = r.lobby ? r.lobby.left() : r.startAt && r.startAt - now, ids = r.lobby?.list() ?? []; if (r.lobby && ids.join() !== r.ids.join() && ids.includes(Net.me)) seat(ids);
-    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (r.room && r.lobby ? 'Waiting for your friend. Keep this page open.' : 'Looking for other drivers') : sec > 3 ? `${others > 0 ? plural(others, 'driver') + ' joined. ' : ''}Racing in ${sec}` : ''; $('invite').hidden = left !== null && (sec <= 3 || !!r.room);
+    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (r.room && r.lobby ? 'Waiting for your friend. Keep this page open.' : 'Looking for other drivers') : sec > 3 ? `${r.lobby?.full ? 'That race is full. ' : ''}${others > 0 ? plural(others, 'driver') + ' joined. ' : ''}Racing in ${sec}` : ''; $('invite').hidden = left !== null && (sec <= 3 || !!r.room);
     if (sec !== null && sec <= Race.COUNT && sec !== r.count && sec > 0) { r.count = sec; shout(String(sec), 900); Sound.message(); }
     if (left !== null && left <= 0) { show('road'); shout('GO!', 900); Sound.horn({ far: 0.1 }); trip = 0; r.others.forEach(o => { o.heard = now; }); }
   } else {

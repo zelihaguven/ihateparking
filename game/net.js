@@ -35,7 +35,7 @@ const say = (topic, o) => { const m = JSON.stringify({ i: ME, q: ++count, ...o }
  * The one with the lowest name keeps the clock; if it goes, the next one goes on with the same clock.
  * room = null: any race that is about to start on this road, or a new one. Otherwise a friend's room, which waits for somebody. */
 export function enter({ road, room, wait, seats, changed, state }) {
-  const open = !room, lobby = `open${road}`, people = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, born = now(), offers = [], sent = 0;
+  const open = !room, lobby = `open${road}`, people = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, born = now(), offers = [], sent = 0;
   const left = () => startAt === null ? null : max(0, startAt - now()), host = () => [...people.keys(), ME].sort()[0] === ME, list = () => final ?? [ME, ...people.keys()].sort().slice(0, seats);
   const move = to => { if (here) { say(here, { k: 'bye' }); leave(here); } people.clear(); here = to; born = now(); join(here); };
   hears = (topic, o) => {
@@ -52,10 +52,11 @@ export function enter({ road, room, wait, seats, changed, state }) {
   if (open) { join(lobby); setTimeout(() => { if (closed || here) return; const best = offers.sort((a, b) => b.n - a.n)[0]; if (best) move(best.r); else { startAt = now() + wait * 1000; move(code()); } }, 900); } else join(here);
   const clock = setInterval(() => {
     if (closed || !here || final && left() === 0) return; for (const [i, t] of people) if (now() - t > 2500) { people.delete(i); changed(); }
+    if (!list().includes(ME)) { full = !open; final = null; startAt = now() + wait * 1000; move(code()); } // one too many: a race of my own, which others can join
     if (startAt === null && people.size && now() - born > 900 && host()) startAt = now() + wait * 1000; // a friend is here
     if (startAt === null && open && now() - born > 2500) startAt = now() + 3000; // the race we wanted to join is gone
     if (host() && left() !== null && left() < 900) final ??= list(); say(here, { k: 'here', left: left(), seats: final ?? undefined });
     if (open && host() && people.size + 1 < seats && left() > 2500 && now() - sent > 400) { sent = now(); say(lobby, { k: 'offer', r: here, left: left(), n: people.size + 1 }); }
   }, 250);
-  return { left, list, get room() { return here; }, people: () => people.size, hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); closed = true; clearInterval(clock); hears = null; } };
+  return { left, list, get room() { return here; }, get full() { return full; }, people: () => people.size, hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); closed = true; clearInterval(clock); hears = null; } };
 }
