@@ -1,6 +1,7 @@
 """The race in the browser game: do the computer drivers reach the line, and is the order right?"""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,3 +41,10 @@ def test_computer_drivers_finish_in_traffic():
     assert result["middle"] == 450 and result["after"] == 620  # half of the short cut is half of the long way
     assert all(abs(d) < 5 for d in result["off"])
     assert result["tie"] == [1, 3]  # the same on every screen, wherever the cars have rolled to
+
+
+def test_page_ids_are_unique_and_exist():
+    page, code = (GAME / "index.html").read_text(encoding="utf-8"), (GAME / "game.js").read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert sorted(ids) == sorted(set(ids))
+    assert set(re.findall(r"\$\('([^']+)'\)", code)) <= set(ids)
