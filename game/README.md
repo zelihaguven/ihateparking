@@ -25,6 +25,7 @@ python3 -m http.server --directory game 8000
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `missions.js` | The short missions: road, street and rule of each one |
 | `race.js` | The race: rules and the three computer drivers |
 | `net.js` | Racing against other people, without a server of our own |
 | `sound.js`, `sound/` | What you hear: engine, traffic, horns, rain, all from CC0 recordings ([list](sound/README.md)) |
@@ -71,3 +72,9 @@ says which road it is. The race waits until you are back from the app you sent t
 - Every player has their own traffic. When somebody else drives into one of your cars, it is thrown aside.
 - One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.
 - The brokers are free test services without any promise. Many players would need a server of our own.
+
+## Missions
+
+Three short ones: catch the ferry (120 seconds for driving and parking together), the wedding (not one
+scratch) and the last space (a taxi wants it too). After a win you can watch my code park in the same
+street. Best times stay in your browser. A new mission is one line in `missions.js`.

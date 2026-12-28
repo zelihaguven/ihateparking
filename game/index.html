@@ -26,7 +26,7 @@
 <div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
 
 <div id="places" role="group" aria-label="Where to"></div>
-<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="friend">Race a friend</button><button id="watch">Let my code park it</button></div>
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="friend">Race a friend</button><button id="missions">Missions</button><button id="watch">Let my code park it</button></div>
 <button id="help">I give up. You park it.</button>
 <div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
 
@@ -39,6 +39,8 @@
     <label for="typed">Got a code from a friend?</label><input id="typed" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></div></div>
 <section id="result"><b id="place"></b><p id="duel"></p><ol id="table"></ol><footer><button id="rematch">Race again</button><button id="park">Now park it</button></footer></section>
 
+<section id="over"><b id="verdict"></b><p id="score"></p><footer><button id="onward"></button><button id="mine2">Watch my code do it</button><button id="others">All missions</button></footer></section>
+
 <section id="end">
   <div><b>You</b><p id="you"></p></div>
   <div><b>My code</b><p id="code"></p></div>
@@ -46,6 +48,7 @@
 </section>
 
 <dialog id="who"><form method="dialog"><label for="name">What's your name?</label><input id="name" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Race</button><p>A nickname is fine. Your friends see it over your car.</p></form></dialog>
+<dialog id="jobs"><h2>Missions</h2><div id="list"></div><button id="home">Back to the start</button></dialog>
 <dialog id="about">
   <h2>How does it park?</h2>
   <ul>

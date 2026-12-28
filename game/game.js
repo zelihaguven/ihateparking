@@ -4,10 +4,11 @@ import { C, PLAZA, PLACES, JUNCTION, route, main, cut, take, go as follow, forge
 import * as Sound from './sound.js';
 import * as Race from './race.js';
 import * as Net from './net.js';
+import * as Jobs from './missions.js';
 import { load, rainfall, reflect, ripple, surroundings, wetter } from './look.js';
 const { Stack, Streets, judge, carComputer } = window, { drive, dist, clamp, wrap, VEHICLE, RES, N } = Stack, { sin, cos, abs, sign, min, max, round, PI } = Math;
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, DT = 0.05, SECONDS = 75, FAST = 25, TURBO = 34; // m/s
-let S_STREET, S_JUNCTION, S_AGAIN, S_FINISH, line, race = null, invited = null, town, place_ = 0;
+let S_STREET, S_JUNCTION, S_AGAIN, S_FINISH, line, race = null, job = null, invited = null, town, place_ = 0;
 let phase = 'title', id = 0, round_ = 0, lot, world, me, speed = 0, steer = 0, clock = 0, codeClock = 0, left = SECONDS, bumps = 0, lastHit = -9, still = 0, here = 0, trip = 0, told = 0, turbo = 4, you = null, code = null, parkedYou = false, quick = false;
 let scanning = false, waiting = false, tracker = null, plan = null, target = null, dots = [], near = 0, combo = 0, bestCombo = 0, lastNear = -9, boost = 0, boosting = false, tookCut = false, drove = 0, leg = 0, steps = 0, stuck = 0, shake = 0, hold = 0;
 const held = new Set(); let stick = null, lane = null;
@@ -79,7 +80,7 @@ function listen(dt, paused) {
 }
 
 /* ---------- the story ---------- */
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, show = p => { phase = p; document.body.className = race ? `${p} race` : p; }, onRoad = () => phase === 'road' || phase === 'grid' || phase === 'result';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, show = p => { phase = p; document.body.className = race ? `${p} race` : job ? `${p} job${job.time ? ' timed' : ''}` : p; }, onRoad = () => phase === 'road' || phase === 'grid' || phase === 'result' || (phase === 'over' && !clock);
 const MESSAGES = [[() => `We are in ${PLACES[place_].name}. Where are you?`, 'It is starting. PARK. Now.'], ['We ordered for you. Come.', 'There is a space. I think. PARK.'], ['Your tea is getting cold.', 'Just leave the car. PARK.'], ['Are you still driving?', 'You said five minutes. PARK.']];
 let phoneTimer; function phone(text) { $('message').textContent = text; $('phone').classList.add('on'); Sound.message(); clearTimeout(phoneTimer); phoneTimer = setTimeout(() => $('phone').classList.remove('on'), 4200); }
 let shoutTimer; function shout(text, ms = 2000) { const e = $('shout'); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => e.classList.remove('on'), ms); }
@@ -88,17 +89,17 @@ function travel(k) { // build the city for one of the routes
   $('where').textContent = `Drive to ${PLACES[k].name}`; document.querySelectorAll('#places button').forEach((b, i) => b.setAttribute('aria-pressed', i === k));
 }
 function build() { // the street for this round
-  lot = Streets.street(...Streets.ROUNDS[round_ % Streets.ROUNDS.length]); world = new Stack.TrueWorld(lot);
+  lot = Streets.street(...(job?.street ?? Streets.ROUNDS[round_ % Streets.ROUNDS.length])); world = new Stack.TrueWorld(lot);
   if (block) { scene.remove(block); block.traverse(o => { if (o.isMesh && !o.parent?.isScene && o.material.type === 'MeshLambertMaterial' && o.geometry.type !== 'PlaneGeometry') o.geometry.dispose(); }); } block = street(lot); scene.add(block); block.taxis.forEach(([c]) => { c.visible = false; }); rival = null; wetter(lot.rain); rain.visible = !!lot.rain;
 }
-function reset() { id++; speed = steer = clock = codeClock = bumps = still = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; [...traffic, ...parked].forEach(c => { c.near = c.hurt = 0; }); dots = []; you = code = null; parkedYou = quick = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
+function reset() { id++; speed = steer = clock = codeClock = bumps = still = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; [...traffic, ...parked].forEach(c => { c.near = c.hurt = 0; }); dots = []; you = code = null; parkedYou = quick = taken = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
 function title() { reset(); me = rear({ x: PLAZA.x + 11.5, y: PLAZA.y + 4.6, yaw: 0.16 }); here = route.find(me).s; fill(); show('title'); }
 function road() { if (phase === 'title') Sound.ignition(); else { Sound.wake(); reset(); const q = route.at(S_AGAIN, -1.65); me = rear(q); here = S_AGAIN; fill(); snap = true; } show('road'); }
 function arrive() { // the moment the street begins: behind you the traffic closes up
-  show('park'); left = SECONDS + min(near, 20); clock = 0; drove = trip; boosting = false; const gap = shortGap(); phone(lot.row ? `Nose in or back in. Space: ${lot.bays[0].w.toFixed(1)} m wide. Your car: ${VEHICLE.width} m.` : gap ? `One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); Sound.horn({ far: 0.15 }); if (Math.random() < 0.6) Sound.play('meow', { vol: 0.5, pan: 0.6, far: 0.3, after: 3 + Math.random() * 6 }); arrivedAt = performance.now(); computer();
+  show('park'); left = (job && Jobs.timeLeft(job, trip)) ?? SECONDS + min(near, 20); clock = 0; drove = trip; boosting = false; const gap = shortGap(); phone(job ? job.near : lot.row ? `Nose in or back in. Space: ${lot.bays[0].w.toFixed(1)} m wide. Your car: ${VEHICLE.width} m.` : gap ? `One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout('PARK. NOW.', 1800); Sound.horn({ far: 0.15 }); if (Math.random() < 0.6) Sound.play('meow', { vol: 0.5, pan: 0.6, far: 0.3, after: 3 + Math.random() * 6 }); arrivedAt = performance.now(); computer();
   if (lot.rival) rival = { ...lot.rival, i: 0, back: false, wait: 0, told: false };
 }
-let arrivedAt = 0, rival = null;
+let arrivedAt = 0, rival = null, taken = false;
 /* ---------- a taxi that wants a space too: it comes from the far end and backs in. Stand in its way or in its space and it gives up ---------- */
 const RIVAL_AFTER = 9;
 function stepRival(dt = DT) {
@@ -109,7 +110,7 @@ function stepRival(dt = DT) {
     const j = judge(lot, me), mine = j.bay === b && j.overlap > 0.3, blocked = [6, 14, 24].some(n => overlap(r.way[min(r.way.length - 1, Math.floor(r.i) + n)], me)); if (blocked && !r.wait) Sound.horn({ far: 0.05 }); r.wait = blocked ? r.wait + DT : 0;
     if ((mine && r.i > 120) || r.wait > 5) { r.back = true; shout('It gave up. PARK.', 1800); }
     else if (!blocked) r.i += (r.i < r.turn - 20 ? 5 : r.i > r.turn && r.i < r.way.length - 6 ? 1.5 : 1) * DT / 0.1;
-    if (r.i >= r.way.length - 1) { Streets.taken(lot); world = new Stack.TrueWorld(lot); rival = null; const p = r.way.at(-1), q = Stack.footprintCentre(p); put(g, q[0], q[1], p.yaw); post({ type: 'street', id, pose: me, obstacles: lot.obstacles, rain: lot.rain }); shout('Taxi took it', 1800); return; }
+    if (r.i >= r.way.length - 1) { Streets.taken(lot); world = new Stack.TrueWorld(lot); rival = null; const p = r.way.at(-1), q = Stack.footprintCentre(p); put(g, q[0], q[1], p.yaw); post({ type: 'street', id, pose: me, obstacles: lot.obstacles, rain: lot.rain }); shout('Taxi took it', 1800); taken = true; return; }
   }
   const k = Math.floor(r.i), a = r.way[k], c = r.way[min(k + 1, r.way.length - 1)], f = r.i - k, p = { x: a.x + (c.x - a.x) * f, y: a.y + (c.y - a.y) * f, yaw: a.yaw + wrap(c.yaw - a.yaw) * f }, q = Stack.footprintCentre(p); r.at = p; put(g, q[0], q[1], p.yaw);
 }
@@ -127,15 +128,31 @@ const caption = (a, b) => { $('capbig').textContent = a; $('capsmall').textConte
 function finish() {
   const j = judge(lot, me), run = { parked: kind(j), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps, angle: j.angle, pose: { ...me } };
   if (rival?.told) rival.back = true; else rival = null;
-  if (phase === 'park') { you = run; parkedYou = true; Sound.parked(); shout('You parked it!', 1600); show('pause'); setTimeout(() => { if (phase !== 'pause') return; me = { ...lot.start }; snap = true; id++; mapBytes.fill(0); mapTexture.needsUpdate = true; computer(); auto(); caption('My turn.', 'Same street. My code has never seen it.'); }, 1900); return; }
+  if (phase === 'park') { you = run; parkedYou = true; Sound.parked(); shout('You parked it!', 1600); show('pause'); const j = job; setTimeout(() => { if (phase !== 'pause') return; if (j) over(true); else myTurn(); }, j ? 1300 : 1900); return; }
   code = run; plan = null; if (run.parked) Sound.parked(); caption(run.parked ? 'Parked.' : 'No safe space.', run.parked ? 'Nothing touched.' : 'So it stopped. Better than scratching someone.'); show('auto'); ended = true; setTimeout(() => { ended = false; if (phase === 'auto') end(); }, 2200);
 }
+function myTurn() { me = { ...lot.start }; snap = true; id++; mapBytes.fill(0); mapTexture.needsUpdate = true; computer(); auto(); caption('My turn.', 'Same street. My code has never seen it.'); }
 let ended = false;
 function end() {
   known.visible = false; target = null; dots = []; const drive = drove ? `\nDrove there in ${plural(round(drove), 'second')}, ${near} makas` : '', line = r => r.parked ? `Parked in ${plural(round(r.time), 'second')}\n${plural(r.bumps, 'bump')}, ${round(r.angle)}° crooked` : null;
-  $('you').textContent = you ? (line(you) || `Gave up after ${plural(round(you.time), 'second')}\n${plural(you.bumps, 'bump')}`) + drive : 'Did not even try'; $('code').textContent = line(code) || 'Found no safe space, so it stopped'; $('again').textContent = you ? `Next: ${PLACES[(place_ + 1) % PLACES.length].name}` : 'Now let me try'; $('share').textContent = 'Share'; snap = true; show('end');
+  $('you').textContent = you ? (line(you) || `Gave up after ${plural(round(you.time), 'second')}\n${plural(you.bumps, 'bump')}`) + drive : 'Did not even try'; $('code').textContent = line(code) || 'Found no safe space, so it stopped'; $('again').textContent = job ? 'Missions' : you ? `Next: ${PLACES[(place_ + 1) % PLACES.length].name}` : 'Now let me try'; $('share').textContent = 'Share'; snap = true; show('end');
 }
-function again() { if (you) { round_++; travel((place_ + 1) % PLACES.length); } build(); phase = 'end'; road(); }
+function again() { if (job) return missions(); if (you) { round_++; travel((place_ + 1) % PLACES.length); } build(); phase = 'end'; road(); }
+/* ---------- missions ---------- */
+let store = {}; try { store = localStorage; } catch { /* private window */ }
+function missions() {
+  $('list').replaceChildren(...Jobs.MISSIONS.map((m, i) => { const b = document.createElement('button'), t = Jobs.best(store, i); [['b', m.name], ['span', m.rule], ['i', t === null ? '' : `Done in ${t} s`]].forEach(([tag, x]) => { const e = document.createElement(tag); e.textContent = x; b.append(e); }); b.onclick = () => { $('jobs').close(); mission(i); }; return b; })); $('jobs').showModal();
+}
+function mission(i) {
+  Sound.wake(); if (phase === 'title') Sound.ignition(); endRace(); job = Jobs.MISSIONS[i]; if (job.place !== place_) travel(job.place); build(); reset(); boost = 0.5; me = rear(main.at(job.from, -1.65)); here = job.from; fill(); snap = true; $('gap').textContent = job.rule; show('road'); shout(job.name, 1800); phone(job.call); told = 1;
+}
+function over(won) { // the mission is decided
+  const i = Jobs.MISSIONS.indexOf(job), time = round(trip + clock), next = (i + 1) % Jobs.MISSIONS.length, was = Jobs.best(store, i); held.clear(); boosting = false; if (rival?.told) rival.back = true; else rival = null; target = null; $('gap').textContent = $('count').textContent = ''; $('shout').classList.remove('on'); $('phone').classList.remove('on');
+  $('verdict').textContent = won ? `${job.won}!` : job.lost; const b = won ? Jobs.best(store, i, time) : was;
+  $('score').textContent = won ? `${job.time ? plural(job.time - time, 'second') + ' to spare.' : `Done in ${plural(time, 'second')}.`}${was === null ? '' : b < was ? '\nYour best so far.' : `\nYour best: ${b} s`}` : taken || left > 0 ? job.tip : job.time ? job.tip : 'You ran out of time.';
+  $('onward').textContent = won ? `Next: ${Jobs.MISSIONS[next].name}` : 'Try again'; $('onward').onclick = () => mission(won ? next : i); $('mine2').hidden = !won; show('over'); setTimeout(() => $('onward').focus({ preventScroll: true }), 50);
+}
+function quit() { job = null; build(); title(); } // back to the start
 async function share() {
   const where = PLACES[place_].name, mine = !you ? `I let her code park in ${where}.` : you.parked ? `I parked in ${where} in ${plural(round(you.time), 'second')} with ${plural(you.bumps, 'bump')}.` : `I gave up parking in ${where} after ${plural(you.bumps, 'bump')}.`, text = `${mine} Her code: ${code.parked ? `${plural(round(code.time), 'second')}, ${plural(code.bumps, 'bump')}` : 'stopped safely'}.`, url = location.protocol === 'https:' && !location.hostname.includes('claude') ? location.href : 'https://github.com/zelihaguven/ihateparking', say = t => { $('share').textContent = t; };
   try { await navigator.share({ text, url }); } catch (e) { if (e.name !== 'AbortError') navigator.clipboard?.writeText(`${text} ${url}`).then(() => say('Copied'), () => say('Could not copy')); }
@@ -150,7 +167,7 @@ $('who').querySelector('form').onsubmit = () => { myName = Net.nameOf($('name').
 const begin = () => { if (invited) { const r = invited; named(() => { invited = null; joinRoom(r); }); } else road(); };
 function endRace() { race?.lobby?.quit(); race = null; line.visible = false; cars4.forEach(g => { g.visible = false; }); $('count').textContent = $('gap').textContent = $('duel').textContent = ''; }
 async function enterRace(room = null) {
-  Sound.wake(); if (phase === 'title') Sound.ignition(); endRace(); if (phase === 'end') build(); reset(); boost = 0.5; here = S_AGAIN + 12; const r = race = { room, lobby: null, others: [], mine: { seat: 2, me: true, name: myName || 'You', on: 'main', s: here, d: -1.65, v: 0, done: 0 }, ids: [], startAt: null, count: 9, place: 0, said: -9, sent: 0, over: 0 };
+  Sound.wake(); if (phase === 'title') Sound.ignition(); endRace(); if (phase === 'end' || job) { job = null; build(); } reset(); boost = 0.5; here = S_AGAIN + 12; const r = race = { room, lobby: null, others: [], mine: { seat: 2, me: true, name: myName || 'You', on: 'main', s: here, d: -1.65, v: 0, done: 0 }, ids: [], startAt: null, count: 9, place: 0, said: -9, sent: 0, over: 0 };
   line.visible = true; seat([]); fill(); traffic.forEach(c => { if (c.dir > 0 && c.s < here + 70) c.s = -99; }); snap = true; show('grid'); $('waiting').textContent = 'Looking for other drivers'; $('invitation').textContent = room ?? ''; $('mine').textContent = myName || 'Friend'; $('gap').textContent = ''; $('send').textContent = 'Send link'; $('typed').value = '';
   let online = await Net.connect(); while (room && !online && race === r && !r.startAt) { r.cut = true; await new Promise(f => setTimeout(f, 1000)); online = race === r && !r.startAt && await Net.connect(); } if (race !== r || r.startAt) return; if (!online) { r.offline = true; r.startAt = performance.now() + 4000; return; }
   r.lobby = Net.enter({ road: place_, room, wait: Race.WAIT, seats: Race.SEATS, name: () => myName, changed: () => {}, state: o => news(r, o) });
@@ -237,6 +254,8 @@ function weave(q) {
   }
 }
 function stepHuman() {
+  if (job && (phase === 'road' || phase === 'park') && Jobs.failed(job, { trip, clock, bumps, left, taken })) return over(false);
+  if (phase === 'over') held.add('brake');
   const parking = phase === 'park', ahead = S_STREET + 6 - main.beside(here); if (parking || boost <= 0 || !held.has('turbo')) boosting = false; else if (boost > 0.3) boosting = true;
   const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), fast = top * (go > 0 ? go : 1);
   if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), (parking ? 11 : 16) * (lot.rain ? 0.55 : 1) * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : boosting ? 11 : speed < 14 ? 7 : 4) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
@@ -251,7 +270,7 @@ function stepHuman() {
   if (parking) {
     clock += DT; left -= DT; const hit = world.hit(q); if (hit) { bump(hit.ref.kind); speed = 0; } else if (rival?.at && !rival.back && overlap(q, rival.at) && !overlap(me, rival.at)) { bump('taxi'); speed = 0; } else me = q; stepRival();
     const j = judge(lot, me); target = j.overlap > 0.3 && !j.bay.occupied ? { center: [j.bay.x, j.bay.y], yaw: j.bay.yaw } : null; still = kind(j) && abs(speed) < 0.05 ? still + DT : 0; if (still > 0.6) return finish();
-    if (left <= 0) { shout("Time's up", 1200); return auto(); }
+    if (left <= 0 && !job) { shout("Time's up", 1200); return auto(); }
   } else {
     trip += DT; if (boosting) boost = max(0, boost - DT / 3); if (combo && trip - lastNear > 5) combo = 0;
     let f = route.find(q, here); const o = route === main ? cut : main; if (f.s > route.from - 4 && f.s < route.to + 25) { // two roads here: off the edge of one, onto the other
@@ -269,7 +288,7 @@ function stepHuman() {
     if (race) q = rub(q);
     me = q; here = route.find(me, here).s; const pose = Stack.footprintCentre(me);
     if (!race && !told && route === main && here > S_STREET - 190) { told = 1; const m = MESSAGES[round_ % MESSAGES.length][0]; phone(lot.rain ? 'It is pouring here. Brakes are slow.' : m.call ? m() : m); }
-    if (me.x >= 8 && route === main && here > S_JUNCTION) { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
+    if (me.x >= 8 && route === main && here > S_JUNCTION && phase === 'road') { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
   }
 }
 function stepCode() {
@@ -300,7 +319,7 @@ function glide(real, running) {
   if (running) {
     const auto = phase === 'auto', lead = auto ? turbo * 0.15 : 0, ease = auto ? clamp((done - seenAt) / (lead * 0.5), 0.15, 1) : 1, to = seenAt + real * (auto ? turbo * ease : 1);
     for (let k = 0; k < 40 && done < to + lead; k++) {
-      if (phase === 'road' || phase === 'park' || phase === 'result') { stepHuman(); if (phase === 'park' && ++steps % 4 === 0 && !scanning) scan(); } else if (phase === 'auto' && !ended && !waiting && !scanning && tracker) stepCode(); else break;
+      if (phase === 'road' || phase === 'park' || phase === 'result' || (phase === 'over' && !clock && speed > 0.05)) { stepHuman(); if (phase === 'park' && ++steps % 4 === 0 && !scanning) scan(); } else if (phase === 'auto' && !ended && !waiting && !scanning && tracker) stepCode(); else break;
       done += DT; trail.push({ t: done, p: me });
     }
     seenAt = min(to, done);
@@ -320,7 +339,7 @@ function frame(now) {
   const real = min(0.1, (now - before) / 1000); before = now; const paused = $('about').open; if (paused || !seen) glide(real, false);
   slow = real > 0.03 ? slow + 1 : max(0, slow - 1); if (slow > 45 && mirrors) { slow = 0; mirrors = false; } else if (slow > 45 && sharp > 0.8) { slow = 0; sharp = min(sharp, devicePixelRatio || 1) * 0.75; const s = snap; resize(); snap = s; } // slow machine: draw fewer pixels
   if (!paused) {
-    if (hold > 0) hold -= real; const go = hold <= 0; glide(real, go && (phase === 'road' || phase === 'park' || phase === 'auto' || phase === 'result'));
+    if (hold > 0) hold -= real; const go = hold <= 0; glide(real, go && (phase === 'road' || phase === 'park' || phase === 'auto' || phase === 'result' || phase === 'over'));
     moveTraffic(real); if (race) stepRace(real); if (rival?.back && phase !== 'park') stepRival(real);
   }
   const queue = min(1, (now - arrivedAt) / 1300); block.taxis.forEach(([c, x], i) => { c.visible = phase !== 'title' && !onRoad(); c.position.x = x - (1 - queue) ** 2 * (26 + i * 9); }); if (phase === 'park' && !paused && Math.random() < real / 7) Sound.horn();
@@ -328,7 +347,7 @@ function frame(now) {
   points.count = phase === 'auto' ? min(240, dots.length / 2) : 0; for (let i = 0; i < points.count; i++) points.setMatrixAt(i, M.makeTranslation(dots[i * 2], 0.62, -dots[i * 2 + 1])); points.instanceMatrix.needsUpdate = true;
   let n = 0; if (phase === 'auto' && plan) for (let i = 1, run = 0; i < plan.poses.length && n < 160; i++) { const a = Stack.footprintCentre(plan.poses[i - 1]), b = Stack.footprintCentre(plan.poses[i]); run += Stack.hyp(b[0] - a[0], b[1] - a[1]); if (run < 0.85) continue; run = 0; dashes.setMatrixAt(n++, M.compose(at2.set(b[0], 0.22, -b[1]), Q.setFromAxisAngle(UP, Math.atan2(b[1] - a[1], b[0] - a[0])), ONE)); } dashes.count = n; dashes.instanceMatrix.needsUpdate = true;
   goal.visible = !!target && (phase === 'park' || phase === 'auto'); free.forEach((g, i) => { const b = phase === 'park' && !target && lot.bays.filter(o => !o.occupied)[i]; g.visible = !!b; if (b) put(g, b.x, b.y, b.yaw); }); if (goal.visible) put(goal, target.center[0], target.center[1], target.yaw);
-  const text = (e, v) => { if (e.textContent !== v) e.textContent = v; }, sec = round(phase === 'road' ? trip : clock); text($('clock'), String(sec)); text($('clockword'), sec === 1 ? 'second' : 'seconds'); text($('bumps'), String(bumps)); text($('bumpword'), bumps === 1 ? 'bump' : 'bumps'); if (phase === 'park') { text($('count'), String(max(0, Math.ceil(left)))); $('count').classList.toggle('low', left < 15); }
+  const text = (e, v) => { if (e.textContent !== v) e.textContent = v; }, sec = round(phase === 'road' ? trip : clock); text($('clock'), String(sec)); text($('clockword'), sec === 1 ? 'second' : 'seconds'); text($('bumps'), String(bumps)); text($('bumpword'), bumps === 1 ? 'bump' : 'bumps'); if (phase === 'park') { text($('count'), String(max(0, Math.ceil(left)))); $('count').classList.toggle('low', left < 15); } else if (job?.time && phase === 'road') { const t = Jobs.timeLeft(job, trip); text($('count'), String(max(0, Math.ceil(t)))); $('count').classList.toggle('low', t < 15); }
   if (phase === 'road') { text($('kmh'), String(round(abs(showSpeed) * 3.6))); $('bar').style.scale = `${boost} 1`; $('dash').classList.toggle('ready', boost > 0.3 || boosting); $('dash').classList.toggle('on', boosting); }
   listen(real, paused);
   if (phase === 'end') { gl.setScissorTest(true); const a = you?.pose || { ...lot.start }; if (W > 620) { half(eye2, a, 0, 0, W / 2, H); half(eye2, code.pose, W / 2, 0, W / 2, H); } else { half(eye2, a, 0, H / 2, W, H / 2); half(eye2, code.pose, 0, 0, W, H / 2); } gl.setScissorTest(false); gl.setViewport(0, 0, W, H); }
@@ -340,11 +359,12 @@ const at2 = new T.Vector3();
 /* ---------- controls ---------- */
 $('go').onclick = begin; $('race').onclick = $('race2').onclick = () => named(() => enterRace()); $('rename').onclick = () => ask(() => {}); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('friend').onclick = () => named(() => enterRace(Net.invitation(place_))); $('send').onclick = sendLink; $('alone').onclick = () => { if (race.lobby) race.lobby.hurry(); else race.startAt = performance.now() + 3200; }; $('leave').onclick = () => { endRace(); title(); };
 $('typed').oninput = e => { const c = e.target.value = Net.clean(e.target.value); if (c.length === 4 && c !== race?.room) { e.target.blur(); joinRoom(c); } };
+ $('missions').onclick = missions; $('mine2').onclick = myTurn; $('others').onclick = missions; $('home').onclick = () => { $('jobs').close(); if (job) quit(); };
  $('watch').onclick = straight; $('help').onclick = () => { if (phase === 'park') auto(); }; $('again').onclick = again; $('share').onclick = share;
 $('speed').onclick = () => { turbo = { 1: 4, 4: 8, 8: 1 }[turbo]; $('speed').textContent = `${turbo}x speed`; }; $('sound').onclick = () => { sound = !sound; Sound.mute(!sound); $('sound').textContent = sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound); };
 $('how').onclick = () => { held.clear(); $('about').showModal(); }; $('close').onclick = () => $('about').close();
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'brake', ShiftLeft: 'turbo', ShiftRight: 'turbo' };
-addEventListener('keydown', e => { if ($('about').open || $('who').open) return; const k = KEYS[e.code], driving = phase === 'road' || phase === 'park'; if (e.code === 'KeyP' && phase === 'park') return auto(); if (!k || (!driving && phase !== 'title') || ((k === 'brake' || k === 'turbo') && !driving)) return; e.preventDefault(); if (phase === 'title') { if (k !== 'up') return; begin(); } document.activeElement?.blur?.(); held.add(k); });
+addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) return; const k = KEYS[e.code], driving = phase === 'road' || phase === 'park'; if (e.code === 'KeyP' && phase === 'park') return auto(); if (!k || (!driving && phase !== 'title') || ((k === 'brake' || k === 'turbo') && !driving)) return; e.preventDefault(); if (phase === 'title') { if (k !== 'up') return; begin(); } document.activeElement?.blur?.(); held.add(k); });
 addEventListener('keyup', e => held.delete(KEYS[e.code])); addEventListener('blur', () => { held.clear(); if (stick) stick = { x: 0, y: 0 }; }); addEventListener('resize', resize);
 for (const b of document.querySelectorAll('#pads button, #turbo')) { b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); held.add(b.dataset.k); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => held.delete(b.dataset.k); b.oncontextmenu = e => e.preventDefault(); }
 
