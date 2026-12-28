@@ -769,6 +769,13 @@ def _run_seed(seed: int, localization: str = "truth", scenario: str = "mixed", m
     }
 
 
+def seed_range(text: str) -> tuple[int, int]:
+    first, last = (int(part) for part in text.split(":"))
+    if not 0 <= first < last:
+        raise ValueError(text)
+    return first, last
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -779,7 +786,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Park in never-seen lots using only the simulated LiDAR")
     parser.add_argument("--seed", type=int, default=1000, help="lot seed for a single mission")
     parser.add_argument("--output", default="artifacts/mission/mission.png", help="figure for a single mission")
-    parser.add_argument("--benchmark", metavar="FIRST:LAST", help="run every seed in [FIRST, LAST) and summarise")
+    parser.add_argument("--benchmark", metavar="FIRST:LAST", type=seed_range, help="run every seed in [FIRST, LAST) and summarise")
     parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument("--json", default="artifacts/mission/benchmark.json")
     parser.add_argument("--localization", choices=LOCALIZATION_MODES, default="truth", help="where the car believes it is")
@@ -787,6 +794,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--margin", type=float, default=0.15, help="planner clearance in the park manoeuvre, m")
     parser.add_argument("--explore-margin", type=float, default=0.30, help="planner clearance while exploring and approaching, m")
     args = parser.parse_args(argv)
+    if args.seed < 0:
+        parser.error("argument --seed: must be 0 or more")
+    if args.workers < 1:
+        parser.error("argument --workers: must be 1 or more")
 
     if not args.benchmark:
         from .mission_render import render_mission
@@ -799,7 +810,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[figure] {render_mission(lot, result, Path(args.output))}")
         return 0 if result.success else 2
 
-    first, last = (int(part) for part in args.benchmark.split(":"))
+    first, last = args.benchmark
     rows = []
     with ProcessPoolExecutor(max_workers=args.workers) as executor:
         futures = [executor.submit(_run_seed, seed, args.localization, args.scenario, args.margin, args.explore_margin) for seed in range(first, last)]
