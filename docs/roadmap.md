@@ -48,6 +48,7 @@ Her satır, o tarihteki sürümün **hiç görülmemiş** otoparklarda bir kez k
 | 2 Kas | tahmin | 7600–7699 | 96/100 | 0 | 0 |
 | 2 Kas | tahmin | 7800–7899 | 97/100 | 0 | 0 |
 | 20 Ara | tahmin | 7900–7999 | 97/100 | 0 | 0 |
+| 26 Ara | tahmin | 16000–16099 | 99/100 | 0 | 0 |
 
 İlk satır PRD öncesi başlangıç ölçümü. Diğer satırlar 0 yanlış parkla biten kabul ölçümleri. Arada iki kabul ölçümünde birer yanlış park çıktı (7400–7499'da 7474, 7700–7799'da 7760). Ayrıca 7100–7199 kusursuz konumla yeniden koşulunca bir yanlış park çıktı (7154). Üçünde de kod düzeltildi ve sonraki kabul ölçümü **yeni**, hiç kullanılmamış otoparklarda yapıldı.
 
@@ -152,16 +153,21 @@ Oklar "önce bu gerekli" demek. Okla bağlı olmayan işler (örneğin C ile D) 
 - **Neden:** Paralel kümede boş yuvası olan 59 otoparktan 4'ünde araç "boş yer bulunamadı" diyerek duruyor.
 - **İlk adım:** Her kaybı sınıflandırmak: yuva hiç tespit edilmedi mi, tespit edildi ama rota bulunamadı mı, yoksa araç o bölgeyi hiç görmedi mi?
 - **Tamam sayılır:** Düzeltmeler yeni otoparklarda 0 yanlış tespitle doğrulandı, paralel kümede ≥ 57/59.
+- **Durum (26 Ara): tamam.** 57/59 (bir önceki koşuda 58), 0 yanlış park. Ayrıntı [progress.md](progress.md).
 
 **B2 · Sıra ucundaki yuvalar**
 - **Neden:** Araç yalnızca iki tarafında da kanıt olan yuvalara park ediyor. Sıranın ucundaki boş yuvaları bilinçli olarak almıyor. MetaDrive'da park edilemeyen 10 otoparkın hepsi bu yüzden.
 - **İlk adım:** Duvar ucundaki paralel yuvalarda işe yarayan yöntemi denemek: yuvayı tek başına değil, sıranın tamamından gelen kanıtla kabul etmek.
 - **Tamam sayılır:** MetaDrive'da sıra ucunda boş yuvası olan otoparkların çoğunda park, dedektörde 0 yanlış tespit. Kesinlik korunamıyorsa bu iş D'ye (çizgiler) kalır.
+- **Durum (26 Ara): tamam.** MetaDrive 30/40 → 39/40, yeni kurallardan 0 yanlış tespit. Yalnızca dik sıralarda.
 
 **B3 · Planlama süresi**
 - **Neden:** Gerçek araç planı saniyede 5–10 kez yenilemeli. Bazı durumlarda planlama saniyeler sürüyor ve bu hiç ölçülmedi (PRD §7).
 - **İlk adım:** Her görevde planlama süresini kaydetmek, en yavaş durumları bulmak.
 - **Tamam sayılır:** Planlama süresinin %95'i bir hedefin altında (hedef ölçümden sonra birlikte belirlenecek).
+- **Durum (26 Ara): tamam.** Hedef: kararların %95'i 5 s altında. Ölçülen: %95'i 25,5 s → 3,6 s, en uzunu 58,6 s → 7,6 s.
+
+**Kapanış ölçümü (26 Ara):** hiç görülmemiş 16000–16099'da 99/100, 0 yanlış park, 0 çarpışma, konum hatası 17 / 37 cm.
 
 ### Orta vade
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Callable, Optional
+from typing import Callable, Iterator, Optional
 
 from .geometry import Pose, wrap_angle
 
@@ -250,6 +250,14 @@ def _reaches(word: Word, types: str, x: float, y: float, phi: float) -> bool:
 
 def reeds_shepp_paths(start: Pose, goal: Pose, turning_radius: float) -> list[ReedsSheppPath]:
     """Return every verified Reeds-Shepp path from start to goal, shortest first."""
+    return list(iter_paths(start, goal, turning_radius, lambda lengths: sum(map(abs, lengths))))
+
+
+def iter_paths(start: Pose, goal: Pose, turning_radius: float, cost: Callable[[tuple[float, ...]], float]) -> Iterator[ReedsSheppPath]:
+    """Verified Reeds-Shepp paths from start to goal, lowest ``cost`` of their segment lengths first.
+
+    Lazy: a caller that stops after a few pays for verifying only those.
+    """
     if turning_radius <= 0.0:
         raise ValueError("turning_radius must be positive")
     dx, dy = goal.x - start.x, goal.y - start.y
@@ -258,49 +266,50 @@ def reeds_shepp_paths(start: Pose, goal: Pose, turning_radius: float) -> list[Re
     y = (-s * dx + c * dy) / turning_radius
     phi = wrap_angle(goal.yaw - start.yaw)
 
-    paths: list[ReedsSheppPath] = []
+    ranked = []
+    for order, (word, types) in enumerate(_normalized_words(x, y, phi)):
+        if min(map(abs, word)) <= _ZERO_SEGMENT:
+            compact = [(length, kind) for length, kind in zip(word, types) if abs(length) > _ZERO_SEGMENT]
+            if not compact:
+                continue
+            word, types = tuple(length for length, _ in compact), "".join(kind for _, kind in compact)
+        lengths = tuple([item * turning_radius for item in word])
+        ranked.append((cost(lengths), order, lengths, types, word))
+    ranked.sort()
     seen: set[tuple[str, tuple[float, ...]]] = set()
-    for word, types in _normalized_words(x, y, phi):
-        compact = [(length, kind) for length, kind in zip(word, types) if abs(length) > _ZERO_SEGMENT]
-        if not compact:
+    for _, _, lengths, types, word in ranked:
+        if not _reaches(word, types, x, y, phi):
             continue
-        lengths = tuple(length for length, _ in compact)
-        letters = "".join(kind for _, kind in compact)
-        if not _reaches(lengths, letters, x, y, phi):
-            continue
-        key = (letters, tuple(round(item, 9) for item in lengths))
-        if key in seen:
-            continue
-        seen.add(key)
-        paths.append(ReedsSheppPath(tuple(item * turning_radius for item in lengths), letters, turning_radius))
-    paths.sort(key=lambda path: path.length)
-    return paths
+        key = (types, tuple(round(item, 9) for item in word))
+        if key not in seen:
+            seen.add(key)
+            yield ReedsSheppPath(lengths, types, turning_radius)
 
 
 def sample_path(start: Pose, path: ReedsSheppPath, step: float) -> list[PathSample]:
+    """All of ``iter_path``."""
+    return list(iter_path(start, path, step))
+
+
+def iter_path(start: Pose, path: ReedsSheppPath, step: float, stride: int = 1) -> Iterator[PathSample]:
     """Sample a path in world coordinates, always including every segment end.
 
     Each sample carries the gear and curvature used to arrive at it, so a
-    caller can rebuild per-pose gear and steering commands.
+    caller can rebuild per-pose gear and steering commands. With ``stride``,
+    only every so many of the same samples come, segment ends always included.
     """
     if step <= 0.0:
         raise ValueError("step must be positive")
     radius = path.turning_radius
-    samples: list[PathSample] = []
+    c, s = math.cos(start.yaw), math.sin(start.yaw)
     x, y, yaw = 0.0, 0.0, 0.0
     for length, kind in zip(path.lengths, path.types):
         unit_length = length / radius
         count = max(1, math.ceil(abs(length) / step))
         gear = 1 if length > 0 else -1
         curvature = 0.0 if kind == "S" else (1.0 if kind == "L" else -1.0) / radius
-        for index in range(1, count + 1):
+        for index in range(1, count + 1) if stride == 1 else range(count, 0, -stride):
             sx, sy, syaw = _advance(x, y, yaw, unit_length * index / count, kind)
-            samples.append(PathSample(_to_world(start, sx, sy, syaw, radius), gear, curvature))
+            wx, wy = sx * radius, sy * radius
+            yield PathSample(Pose(start.x + c * wx - s * wy, start.y + s * wx + c * wy, wrap_angle(start.yaw + syaw)), gear, curvature)
         x, y, yaw = _advance(x, y, yaw, unit_length, kind)
-    return samples
-
-
-def _to_world(start: Pose, x: float, y: float, yaw: float, radius: float) -> Pose:
-    c, s = math.cos(start.yaw), math.sin(start.yaw)
-    wx, wy = x * radius, y * radius
-    return Pose(start.x + c * wx - s * wy, start.y + s * wx + c * wy, wrap_angle(start.yaw + yaw))

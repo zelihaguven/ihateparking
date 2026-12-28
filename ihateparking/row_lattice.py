@@ -27,6 +27,8 @@ LATTICE_COHERENCE = 0.75
 LATTICE_MAX_RMS_M = 0.4
 LATTICE_EDGE_M = 0.03  # a best width this close to the range edge is an alias
 LATTICE_MARGIN_M = 0.1  # the bay may overlap a closing car's outline by this much
+RIVAL_SHIFT_M = 0.5  # a bay this far from the chosen one is another reading of the row
+RIVAL_COHERENCE = 0.15  # the best width must beat such a reading by this much (three false bays in 11508: 0.09-0.12)
 WHOLE_CAR_WIDTH_M = (1.6, 2.4)  # a car's width plus a few degrees of skew over its length
 ANGLED_ROW_RANGE = (math.radians(20.0), math.radians(75.0))
 SIDE_ALIGNMENT = math.radians(15.0)
@@ -45,6 +47,11 @@ MAX_SNAP_M = 1.5  # over half a bay: any anchor in the run reaches its nearest l
 CLOSING_SIDE_M = 2.1  # a closing car's side seen along the bay depth; a car nose is ~1.9 m
 MAX_CAR_SIDE_M = 6.0
 WALL_PROBE_EXTRA_M = 3.5
+TYPICAL_BAY_WIDTH_M = 2.7
+KERB_BESIDE_CAR_M = 0.3  # the car shades the kerb right beside it
+ROW_END_SQUARE = math.cos(math.radians(10.0))  # an angled row's kerb runs on well past its last bay (9319, 9070, 9106, 11274)
+LAST_CAR_ROOM_M = 2.7  # between the last car's side and the row end: a bay plus the car's own clearance is 2.75-3.4 m
+ROW_END_SLACK_M = 0.1  # under a cell; a pillar just past the kerb must not make room for a bay (9027)
 
 
 def row_candidates(u: np.ndarray, axes: list[float]) -> list[np.ndarray]:
@@ -70,8 +77,9 @@ def whole_cars(cars: list[tuple[float, float, bool]], across: float) -> list[flo
     return [(first + last) / 2.0 * across for first, last, _ in cars if WHOLE_CAR_WIDTH_M[0] <= (last - first) * across <= WHOLE_CAR_WIDTH_M[1]]
 
 
-def car_centres(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, center: np.ndarray, u: np.ndarray, r: np.ndarray, depth: tuple[float, float], aisle: tuple[float, float]) -> list[tuple[float, float, bool]] | None:
-    """Parked car outlines along ``r`` as (first, last, could close a run), or None if a wall is in the way.
+def car_centres(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, center: np.ndarray, u: np.ndarray, r: np.ndarray, across: float, depth: tuple[float, float], aisle: tuple[float, float], min_cars: int = MIN_LATTICE_CARS) -> list[tuple[float, float, bool]] | None:
+    """Parked car outlines along ``r`` as (first, last, could close a run), or None if a wall is in the way
+    or fewer than ``min_cars`` whole cars show (no lattice could be fitted to them).
 
     A probe parallel to the bay axis, spanning the bay depth, slides along
     the row; each run of positions where it touches an occupied cell is one
@@ -83,18 +91,9 @@ def car_centres(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, c
     """
     ts = np.arange(-ROW_SEARCH_M, ROW_SEARCH_M + 1e-9, STEP_M)
     us = np.arange(depth[0], depth[1], 0.15)
-    occupied = _probe(grid, states, center, u, r, ts, us)
-    along_axis = _probe(grid, states, center, u, r, ts, us, edge_dir, math.atan2(u[1], u[0]))
-    walled = _probe(grid, states, center, u, r, ts, np.arange(aisle[0], aisle[1], 0.15)).any(axis=1)
-    # A car side ends within a car length; a wall along the bay axis runs on
-    # past the back of the bay.
-    long_probe = _probe(grid, states, center, u, r, ts, np.arange(depth[0], depth[1] + WALL_PROBE_EXTRA_M, 0.15))
-    walled |= _longest_run(long_probe) * 0.15 > MAX_CAR_SIDE_M
-    hit = occupied.any(axis=1)
-    side_m = _longest_run(along_axis) * 0.15
-    cars = []
+    runs = []
     start = None
-    for index, value in enumerate(np.append(hit, False)):
+    for index, value in enumerate(np.append(_probe(grid, states, center, u, r, ts, us).any(axis=1), False)):
         if value and start is None:
             start = index
         elif not value and start is not None:
@@ -102,10 +101,21 @@ def car_centres(grid: OccupancyGrid, states: np.ndarray, edge_dir: np.ndarray, c
             if length > CAR_RUN_RANGE_M[1]:
                 return None
             if length >= CAR_RUN_RANGE_M[0]:
-                closes = side_m[start:index].max() >= CLOSING_SIDE_M and not walled[start:index].any()
-                cars.append((float(ts[start]), float(ts[index - 1]), bool(closes)))
+                runs.append((start, index))
             start = None
-    return cars
+    if len(whole_cars([(float(ts[first]), float(ts[end - 1]), False) for first, end in runs], across)) < min_cars:
+        return None
+    along_axis = _probe(grid, states, center, u, r, ts, us, edge_dir, math.atan2(u[1], u[0]))
+    walled = _probe(grid, states, center, u, r, ts, np.arange(aisle[0], aisle[1], 0.15)).any(axis=1)
+    # A car side ends within a car length; a wall along the bay axis runs on
+    # past the back of the bay.
+    long_probe = _probe(grid, states, center, u, r, ts, np.arange(depth[0], depth[1] + WALL_PROBE_EXTRA_M, 0.15))
+    walled |= _longest_run(long_probe) * 0.15 > MAX_CAR_SIDE_M
+    side_m = _longest_run(along_axis) * 0.15
+    return [
+        (float(ts[first]), float(ts[end - 1]), bool(side_m[first:end].max() >= CLOSING_SIDE_M and not walled[first:end].any()))
+        for first, end in runs
+    ]
 
 
 def _longest_run(occupied: np.ndarray) -> np.ndarray:
@@ -171,11 +181,98 @@ def snap_to_row(cars: list[tuple[float, float, bool]], across: float, car_width:
     # seems to close the run can be a wall at a slight angle.
     if not min(whole) < bay < max(whole):
         return None
+    if _has_rival(whole, bay):
+        return None
     margin = car_width / 2.0 - LATTICE_MARGIN_M
     if bay - margin < last_behind[1] * across or bay + margin > first_ahead[0] * across:
         return None
     offset = bay / across
     return offset if abs(offset) <= MAX_SNAP_M else None
+
+
+def _has_rival(centres: list[float], bay: float) -> bool:
+    """Whether another bay width explains the cars almost as well and puts the bay elsewhere.
+
+    A few cars on both sides of a long run fit, say, six bays of 2.5 m and
+    five of 2.9 m (11508); nothing says which, so no bay may be placed.
+    """
+    widths, phasors = _phasors(centres, BAY_WIDTH_RANGE_M)
+    coherence = np.abs(phasors)
+    phases = np.angle(phasors) / (2 * np.pi) * widths
+    shift = np.abs(phases + np.round((bay - phases) / widths) * widths - bay)
+    return bool(np.any((shift > RIVAL_SHIFT_M) & (coherence > coherence.max() - RIVAL_COHERENCE)))
+
+
+def _phasors(centres: list[float], width_range: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Bay widths and, for each, the mean unit phasor of the centres' phases."""
+    widths = np.arange(width_range[0], width_range[1] + 1e-9, 0.005)
+    return widths, np.exp(2j * np.pi * np.asarray(centres)[None, :] / widths[:, None]).mean(axis=1)
+
+
+def row_end_offset(cars: list[tuple[float, float, bool]], across: float, car_width: float, end: float) -> float | None:
+    """Offset along the row to the bay the candidate falls in at the end of a row, or None.
+
+    Past the last parked car nothing closes the run, so the row itself must:
+    ``end`` (m along the row, signed towards that side) is where its kerb is
+    seen to stop. The lattice of the parked cars then
+    says which bay this is, and the whole bay must lie inside that end.
+    """
+    side = math.copysign(1.0, end)
+    end = abs(end)
+    behind = _cars_before_end(cars, across, side, end)
+    if behind is None:
+        return None
+    last = max(behind)
+    lattice = fit_lattice(whole_cars(behind, across))
+    if lattice is None:
+        return None
+    width, phase = lattice
+    bay = phase + round(-phase / width) * width
+    # Only the bay next to the last car: a lattice carried further past the
+    # cars it was fitted to drifts (12167, two bays on, 2.2 m off).
+    if bay - (last[0] + last[1]) / 2.0 * across > 1.5 * width:
+        return None
+    if bay - car_width / 2.0 + LATTICE_MARGIN_M < last[1] * across or bay + width / 2.0 > end * across + ROW_END_SLACK_M:
+        return None
+    offset = bay / across
+    return side * offset if abs(offset) <= MAX_SNAP_M else None
+
+
+def last_car_offset(cars: list[tuple[float, float, bool]], across: float, car_width: float, kerb_end: float, kerb_back_to: float) -> float | None:
+    """Offset along the row to the bay beside its last parked car, or None.
+
+    For rows with too few cars for a lattice. Like a gap between two parked
+    cars, with the seen end of the kerb in place of the second car: a whole
+    bay must fit between the car and that end. What a row leaves over at its
+    ends is less than half a bay on each side, so it never does there. The
+    kerb must be seen all the way, from ``kerb_back_to`` beside the car to
+    its end: a car's nose behind the gap is no kerb (9095, 11075, 11525).
+    """
+    side = math.copysign(1.0, kerb_end)
+    end = abs(kerb_end)
+    behind = _cars_before_end(cars, across, side, end)
+    if behind is None or end - max(behind)[1] < LAST_CAR_ROOM_M or side * kerb_back_to > max(behind)[1] + KERB_BESIDE_CAR_M:
+        return None
+    first, last, _ = max(behind)
+    bay = min((first + last) / 2.0 + TYPICAL_BAY_WIDTH_M, end - car_width / 2.0 - LATTICE_MARGIN_M)
+    return side * bay if abs(bay) <= MAX_SNAP_M else None
+
+
+def _cars_before_end(cars: list[tuple[float, float, bool]], across: float, side: float, end: float) -> list[tuple[float, float, bool]] | None:
+    """The outlines between the candidate and the far side of the row, mirrored so that the row's end is ahead.
+
+    None unless the way to the end is empty and the nearest car behind is
+    seen across its whole width with an unbroken side.
+    """
+    if across < ROW_END_SQUARE:
+        return None
+    cars = [(first, last, closes) if side > 0 else (-last, -first, closes) for first, last, closes in cars]
+    inside = [car for car in cars if car[0] < end - ROW_END_SLACK_M]
+    behind = [car for car in inside if car[1] < 0]
+    if not behind or len(behind) != len(inside):
+        return None
+    last = max(behind)
+    return behind if last[2] and WHOLE_CAR_WIDTH_M[0] <= (last[1] - last[0]) * across <= WHOLE_CAR_WIDTH_M[1] else None
 
 
 def fit_lattice(centres: list[float], width_range: tuple[float, float] = BAY_WIDTH_RANGE_M, min_cars: int = MIN_LATTICE_CARS) -> tuple[float, float] | None:
@@ -187,8 +284,7 @@ def fit_lattice(centres: list[float], width_range: tuple[float, float] = BAY_WID
     if len(centres) < min_cars:
         return None
     x = np.asarray(centres)
-    widths = np.arange(width_range[0], width_range[1] + 1e-9, 0.005)
-    phasors = np.exp(2j * np.pi * x[None, :] / widths[:, None]).mean(axis=1)
+    widths, phasors = _phasors(centres, width_range)
     coherence = np.abs(phasors)
     best = int(np.argmax(coherence))
     if coherence[best] < LATTICE_COHERENCE:
@@ -274,6 +370,34 @@ def wall_end_offset(runs: list[tuple[float, float]], walls: list[tuple[float, fl
     half = car_length / 2.0 + END_CLEARANCE_M
     low, high = sorted((wall_side - toward_wall * half, car_end + toward_wall * half))
     return float(np.clip(target, low, high)), car
+
+
+def two_car_offset(runs: list[tuple[float, float]], walls: list[tuple[float, float]], car_length: float) -> tuple[float, tuple[tuple[float, float], tuple[float, float]]] | None:
+    """(offset along the kerb to the bay the candidate falls in, the two cars), or None.
+
+    Two parked cars with nothing between them close a run of free parallel
+    bays. Bay lengths vary so little (PARALLEL_BAY_LENGTH_M) that the
+    distance between the cars fits only one number of bays; that number
+    places them all (9027: three free bays between two cars, no third car).
+    """
+    behind = [run for run in runs if run[1] < 0]
+    ahead = [run for run in runs if run[0] > 0]
+    if not behind or not ahead or len(behind) + len(ahead) != len(runs):
+        return None
+    cars = max(behind), min(ahead)
+    if any(car in walls or not PARKED_CAR_LENGTH_M[0] <= car[1] - car[0] <= PARKED_CAR_LENGTH_M[1] for car in cars):
+        return None
+    first, last = ((car[0] + car[1]) / 2.0 for car in cars)
+    shortest, longest = PARALLEL_BAY_LENGTH_M
+    counts = range(math.ceil((last - first) / longest), math.floor((last - first) / shortest) + 1)
+    if len(counts) != 1 or counts[0] < 2:
+        return None
+    length = (last - first) / counts[0]
+    index = min(max(round(-first / length), 1), counts[0] - 1)
+    bay = first + index * length
+    if abs(bay) > MAX_KERB_SNAP_M or bay - car_length / 2.0 < cars[0][1] - LATTICE_MARGIN_M or bay + car_length / 2.0 > cars[1][0] + LATTICE_MARGIN_M:
+        return None
+    return bay, cars
 
 
 def kerb_slot_offset(grid: OccupancyGrid, states: np.ndarray, center: np.ndarray, u: np.ndarray, aisle: np.ndarray, band: tuple[float, float], car_length: float) -> float | None:

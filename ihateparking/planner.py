@@ -3,13 +3,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import heapq
+from itertools import islice
 import math
 from typing import Optional
 
 from .geometry import Pose, angle_error, distance
 from .holonomic_heuristic import DistanceField, build_distance_field
-from .reeds_shepp import ReedsSheppPath, reeds_shepp_paths, sample_path
+from .reeds_shepp import ReedsSheppPath, iter_path, iter_paths
 from .world import ParkingWorld
+
+FREE_INTO_GOAL_M = 15.0  # further out, a curve is checked like the rest of it
+ANALYTIC_STRIDE = 8  # samples (0.8 m) between the poses checked first; changes the time only, not the plan
 
 
 @dataclass(frozen=True)
@@ -98,13 +102,32 @@ class HybridAStar:
         steering = self.world.vehicle.max_steering * steering_fraction
         return self.world.vehicle.wheelbase / math.tan(steering)
 
-    def _analytic_cost(self, path: ReedsSheppPath, from_gear: int) -> float:
+    def _analytic_cost(self, lengths: tuple[float, ...], from_gear: int) -> float:
+        """Cost of a curve's signed segment lengths, weighed like the search's own moves."""
         cfg = self.config
-        cost = path.length + cfg.reverse_penalty * path.reverse_length + cfg.gear_switch_penalty * path.gear_switches
-        first_gear = 1 if path.lengths[0] > 0 else -1
-        if from_gear not in (0, first_gear):
-            cost += cfg.gear_switch_penalty
+        cost = 0.0
+        gear = from_gear
+        for length in lengths:
+            cost += length if length > 0 else -length * (1.0 + cfg.reverse_penalty)
+            if gear and (length > 0) != (gear > 0):
+                cost += cfg.gear_switch_penalty
+            gear = length
         return cost
+
+    def _free_into_goal(self, goal: Pose, kind: str, gear: int, radius: float) -> float:
+        """How long the last segment of a curve into the goal can be before it hits something (m).
+
+        Every curve ends in one of a few segments, and most of those that
+        fail do so there, between the cars beside the bay: walking back out
+        of the goal once per segment kind rules them out without a check.
+        """
+        key = (kind, gear, radius)
+        if key not in self._goal_segments:
+            step = self.config.analytic_sample
+            back = ReedsSheppPath((-gear * FREE_INTO_GOAL_M,), kind, radius)
+            free = next((index * step for index, sample in enumerate(iter_path(goal, back, step), 1) if self._blocked(sample.pose)), math.inf)
+            self._goal_segments[key] = free
+        return self._goal_segments[key]
 
     def _analytic_shot(self, node: "_Node", goal: Pose) -> Optional[tuple[list[Pose], list[int], list[float], float]]:
         """Try collision-free Reeds-Shepp connections, cheapest first."""
@@ -114,16 +137,21 @@ class HybridAStar:
             fractions.append(1.0)
         wheelbase = self.world.vehicle.wheelbase
         for fraction in fractions:
-            paths = sorted(
-                reeds_shepp_paths(node.pose, goal, self._analytic_radius(fraction)),
-                key=lambda item: self._analytic_cost(item, node.gear),
-            )[: cfg.analytic_candidates]
-            for path in paths:
-                samples = sample_path(node.pose, path, cfg.analytic_sample)
-                if any(self._blocked(sample.pose) for sample in samples):
+            paths = iter_paths(node.pose, goal, self._analytic_radius(fraction), lambda item: self._analytic_cost(item, node.gear))
+            for path in islice(paths, cfg.analytic_candidates):
+                if abs(path.lengths[-1]) > self._free_into_goal(goal, path.types[-1], 1 if path.lengths[-1] > 0 else -1, path.turning_radius):
                     continue
-                poses, gears, steerings = self._decimate(samples, wheelbase)
-                return poses, gears, steerings, self._analytic_cost(path, node.gear)
+                # Most curves hit something: a few poses along the way tell sooner than walking there.
+                if any(self._blocked(sample.pose) for sample in iter_path(node.pose, path, cfg.analytic_sample, ANALYTIC_STRIDE)):
+                    continue
+                samples = []
+                for sample in iter_path(node.pose, path, cfg.analytic_sample):
+                    if self._blocked(sample.pose):
+                        break
+                    samples.append(sample)
+                else:
+                    poses, gears, steerings = self._decimate(samples, wheelbase)
+                    return poses, gears, steerings, self._analytic_cost(path.lengths, node.gear)
         return None
 
     def _decimate(self, samples, wheelbase: float) -> tuple[list[Pose], list[int], list[float]]:
@@ -192,23 +220,17 @@ class HybridAStar:
         cfg = self.config
         steps = max(2, math.ceil(cfg.primitive_length / cfg.primitive_sample))
         ds = gear * cfg.primitive_length / steps
-        current = pose
+        turn = ds / self.world.vehicle.wheelbase * math.tan(steering)
+        x, y, yaw = pose.x, pose.y, pose.yaw
         states = []
         for _ in range(steps):
             # Rear-axle bicycle model; signed ds naturally handles reverse.
-            next_pose = Pose(
-                current.x + ds * math.cos(current.yaw),
-                current.y + ds * math.sin(current.yaw),
-                current.yaw + ds / self.world.vehicle.wheelbase * math.tan(steering),
-            )
-            next_pose = Pose(next_pose.x, next_pose.y, (next_pose.yaw + math.pi) % (2 * math.pi) - math.pi)
-            if self._blocked(next_pose):
-                return []
-            states.append(next_pose)
-            current = next_pose
+            x, y, yaw = x + ds * math.cos(yaw), y + ds * math.sin(yaw), (yaw + turn + math.pi) % (2 * math.pi) - math.pi
+            states.append(Pose(x, y, yaw))
         return states
 
-    def plan(self, start: Pose | None = None, goal: Pose | None = None) -> PlanResult:
+    def plan(self, start: Pose | None = None, goal: Pose | None = None, cost_limit: float = math.inf) -> PlanResult:
+        """``cost_limit``: stop once nothing cheaper than this can be expected."""
         start = start or self.world.start_pose
         goal = goal or self.world.slot.goal_pose(self.world.vehicle)
         if self.world.is_collision(start):
@@ -222,6 +244,7 @@ class HybridAStar:
         # tolerance; if there is none, fall back to the tolerance-only search.
         if self._blocked(goal):
             goal = self._nearest_free_goal(goal) or goal
+        self._goal_segments: dict[tuple[str, int, float], float] = {}
         exact_goal_reachable = not self._blocked(goal)
         self._distance_field = (
             build_distance_field(self.world, (goal.x, goal.y), self.config.heuristic_resolution)
@@ -239,7 +262,9 @@ class HybridAStar:
         expansion_limit = cfg.max_expansions
 
         while queue and expanded < expansion_limit:
-            _, index = heapq.heappop(queue)
+            estimate, index = heapq.heappop(queue)
+            if estimate > cost_limit:
+                break
             node = nodes[index]
             expanded += 1
             if cfg.analytic_expansion and exact_goal_reachable and (
@@ -260,8 +285,6 @@ class HybridAStar:
             for gear in (1, -1):
                 for steering in self._steering_values:
                     states = self._propagate(node.pose, gear, steering)
-                    if not states:
-                        continue
                     next_pose = states[-1]
                     switch_cost = self.config.gear_switch_penalty if node.gear not in (0, gear) else 0.0
                     steering_cost = self.config.steering_change_penalty * abs(steering - node.steering)
@@ -269,6 +292,9 @@ class HybridAStar:
                     new_cost = node.cost + motion_cost + switch_cost + steering_cost
                     state_key = self._key(next_pose) + (gear,)
                     if new_cost >= best_cost.get(state_key, math.inf):
+                        continue
+                    # The costly check last: most moves only return to a pose already reached for less.
+                    if any(self._blocked(state) for state in reversed(states)):
                         continue
                     best_cost[state_key] = new_cost
                     new_index = len(nodes)

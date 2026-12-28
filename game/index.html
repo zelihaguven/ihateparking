@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I hate parking</title>
+<meta name="claude:search" content="A 3D browser driving and parking game set in Istanbul at night. Drive a pink car through traffic to Taksim, Beşiktaş or Kadıköy, then find a space and park against the clock, or give up and watch an autonomous parking algorithm take over and park it.">
+<meta name="description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
+<meta property="og:title" content="I hate parking, so I taught a car to do it">
+<meta property="og:description" content="Drive through Istanbul at night. Then park. Or give up and let my code do it.">
+<meta property="og:url" content="https://ihateparking.dumpzgo.com/">
+<meta property="og:image" content="https://ihateparking.dumpzgo.com/card.jpg?v=2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body class="title">
+<canvas id="view" aria-label="A pink car in Istanbul at night"></canvas>
+
+<div id="hud"><b id="clock">0</b><span id="clockword">seconds</span><b id="bumps">0</b><span id="bumpword">bumps</span></div>
+<div id="dash"><p><b id="kmh">0</b> km/h</p><div><i id="bar"></i></div><button id="turbo" data-k="turbo">Turbo<kbd>Shift</kbd></button></div>
+<nav><button id="speed">4x speed</button><button id="mode">Use joystick</button><button id="sound" aria-pressed="true">Sound on</button><button id="how">How it works</button></nav>
+<p id="shout" aria-live="polite"></p>
+<div id="phone" role="status"><b>Everyone</b><span id="message"></span></div>
+<div id="count" role="timer"></div><p id="gap"></p>
+<div id="caption" role="status"><b id="capbig"></b><span id="capsmall"></span></div>
+
+<div id="places" role="group" aria-label="Where to"></div>
+<div id="start"><h1 class="unseen">I hate parking</h1><button id="go"><kbd>↑</kbd><span id="where">Drive to Taksim</span></button><button id="race">Race</button><button id="friend">Race a friend</button><button id="watch">Let my code park it</button></div>
+<button id="help">I give up. You park it.</button>
+<div id="pads"><div><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div><div><button data-k="down">Back</button><button data-k="up">Go</button></div></div>
+
+<div id="stick" role="application" aria-label="Joystick: push up to go, down to back up, sideways to steer"><i></i></div>
+
+<div id="lobby"><p id="waiting" role="status"></p>
+  <div id="room" hidden><p>Your code</p><b id="code"></b><p>Your friend opens the link, or types this code.</p>
+    <footer><button id="send">Send link</button><button id="alone">Race without them</button><button id="leave">Back</button></footer>
+    <p id="as">You race as <b id="mine"></b> <button id="rename">Change</button></p>
+    <label for="typed">Got a code from a friend?</label><input id="typed" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"></div></div>
+<section id="result"><b id="place"></b><p id="duel"></p><ol id="table"></ol><footer><button id="rematch">Race again</button><button id="park">Now park it</button></footer></section>
+
+<section id="end">
+  <div><b>You</b><p id="you"></p></div>
+  <div><b>My code</b><p id="code"></p></div>
+  <footer><button id="again">Again</button><button id="share">Share</button><button id="race2">Race</button></footer>
+</section>
+
+<dialog id="who"><form method="dialog"><label for="name">What's your name?</label><input id="name" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Race</button><p>A nickname is fine. Your friends see it over your car.</p></form></dialog>
+<dialog id="about">
+  <h2>How does it park?</h2>
+  <ul>
+    <li><b>It starts blind.</b> It learns the street with a simulated LiDAR. The blue-green marks are what it has really sensed.</li>
+    <li><b>It never sees the painted lines.</b> It works out where a space is from the parked cars and the kerb.</li>
+    <li><b>It checks before it parks.</b> No safe space means it stops and says so.</li>
+    <li><b>It plans like a driver.</b> Forwards, backwards, and as many turns as the gap needs.</li>
+  </ul>
+  <p>In my last test on 100 new car parks it parked correctly in 99, never in a wrong place, and hit nothing. In the other one it did not park. All in simulation, so please keep driving your real car yourself.</p>
+  <p>You get some help: the free spaces are marked for you. My code has to find them. I picked streets that are awkward for people and that my code handles well.</p>
+  <p>This page runs a JavaScript version of my Python code. It parks, it does not drive in traffic. One thing is easier here: the car always knows its exact position.</p>
+  <p>In a race the empty seats go to drivers made by me: Abi, Teyze and Kurye. When other people are in the race, the positions of the cars travel between you, over a free public message service. Your name only goes to a race with a friend, so use a nickname if you like. In a race with strangers nobody sees it.</p>
+  <footer><a href="https://github.com/zelihaguven/ihateparking">See the code on GitHub</a><button id="close">Back to the game</button></footer>
+</dialog>
+
+<script src="stack.js"></script>
+<script src="detector.js"></script>
+<script src="brain.js"></script>
+<script src="streets.js"></script>
+<script src="worker.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

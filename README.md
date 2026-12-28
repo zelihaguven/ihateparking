@@ -10,6 +10,14 @@
 > Earlier web lab: [ihateparking-zanntidj.manus.space](https://ihateparking-zanntidj.manus.space)
 > (see [Earlier stages](docs/earlier-stages.md)).
 
+### [Play: drive to Taksim, then try to park](https://ihateparking.dumpzgo.com)
+
+[![A pink car slips through traffic in Istanbul at night, a taxi takes one of the two free spaces, and the algorithm takes over and parks in the other](assets/game.webp)](https://ihateparking.dumpzgo.com)
+
+I hate parking, so I taught a car to do it. Drive through Istanbul at night, then find a space
+before the clock runs out. Or give up, and my code parks the car from wherever you left it.
+How the game was made: [game/README.md](game/README.md).
+
 ![The car explores an unknown lot, checks a gap between two parked cars and parks in it](assets/mission_104.gif)
 
 *One mission in MetaDrive (seed 104), at 4x speed. Left: the lot as it is. Right: what the car
@@ -63,18 +71,24 @@ The full story and a comparison with published work: [STORY.md](STORY.md).
 ## Results
 
 Acceptance criteria are in [docs/prd.md](docs/prd.md) §5. Every acceptance run uses fresh lots,
-is run once, and nothing is tuned on it. Latest release check (dc49f04, merged in
-[PR #2](https://github.com/zelihaguven/ihateparking/pull/2), scan-matching localization):
+is run once, and nothing is tuned on it. Latest release check
+(26 December 2026, scan-matching localization):
 
 | Check | Parked | Wrong parks | Collisions | Target |
 |---|---|---|---|---|
-| **Acceptance, fresh lots 7900–7999** | **97/100** | **0** | **0** | ≥ 95%, 0, 0 |
+| **Acceptance, fresh lots 16000–16099** | **99/100** | **0** | **0** | ≥ 95%, 0, 0 |
 | Development lots 6000–6119 | 119/120 | 0 | 0 | |
-| Parallel-only lots 9000–9059 | 55/59 with a free bay | 0 | 0 | |
-| MetaDrive 3-D, 40 walled lots | 30/40, every lot with a gap between cars | 0 | 0 contacts | |
+| Parallel-only lots 9000–9059 | 57/59 with a free bay | 0 | 0 | |
+| MetaDrive 3-D, 40 walled lots | 39/40 | 0 | 0 contacts | |
 
-**Against a simple rule**, on the same 100 lots: "take the first gap between two obstacles that the
-car fits in". Only the park decision differs; map, planner and safety checks are the same.
+Acceptance details: position error median 17 cm / 95th percentile 37 cm (target 25 / 45 cm),
+axis 1.1 / 5.1 deg (target 5 / 10 deg), worst bay overlap 90% (target ≥ 80% on every park),
+longest park manoeuvre 62 s, 95% of the decisions under 3.4 s (target 5 s). History and every earlier run: [docs/progress.md](docs/progress.md);
+raw results: [docs/benchmarks/](docs/benchmarks/).
+
+**Against a simple rule**: "take the first gap between two obstacles that the car fits in". Both ran
+on the same 100 lots (7900–7999), with the version before this one. Only the park decision differs;
+map, planner and safety checks are the same.
 
 | | Parked | Wrong parks | Stopped without parking | Collisions |
 |---|---|---|---|---|
@@ -83,11 +97,6 @@ car fits in". Only the park decision differs; map, planner and safety checks are
 
 In 24 of the 27 wrong parks the car stood across several free bays: to LiDAR they look like one big
 hole. How the rule was tuned: [docs/progress.md](docs/progress.md#against-a-simple-rule).
-
-Acceptance details: position error median 17 cm / 95th percentile 32 cm (target 25 / 45 cm),
-axis 1.7 / 7.0 deg (target 5 / 10 deg), worst bay overlap 82% (target ≥ 80% on every park),
-longest park manoeuvre 43 s. History and every earlier run: [docs/progress.md](docs/progress.md);
-raw results: [docs/benchmarks/](docs/benchmarks/).
 
 ## Quick start (macOS)
 
