@@ -11,7 +11,8 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -275,6 +276,13 @@ app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 app.mount("/web", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
 app.mount("/assets", StaticFiles(directory=str(ROOT / "assets")), name="assets")
 app.mount("/artifacts", StaticFiles(directory=str(ROOT / "artifacts")), name="artifacts")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Any, exc: RequestValidationError) -> JSONResponse:
+    # The default answer repeats the rejected value, and JSON cannot hold Infinity or NaN.
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 @app.get("/manus-routes.json", include_in_schema=False)
