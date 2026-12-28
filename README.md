@@ -87,15 +87,15 @@ longest park manoeuvre 62 s, 95% of the decisions under 3.4 s (target 5 s). Hist
 raw results: [docs/benchmarks/](docs/benchmarks/).
 
 **Against a simple rule**: "take the first gap between two obstacles that the car fits in". Both ran
-on the same 100 lots (7900–7999), with the version before this one. Only the park decision differs;
-map, planner and safety checks are the same.
+on the same 100 lots (16000–16099) with this version. Only the park decision differs; map, planner
+and safety checks are the same.
 
 | | Parked | Wrong parks | Stopped without parking | Collisions |
 |---|---|---|---|---|
-| ihateparking | **97** | **0** | 3 | 0 |
-| First gap that fits | 70 | 27 | 3 | 0 |
+| ihateparking | **99** | **0** | 1 | 0 |
+| First gap that fits | 66 | 34 | 0 | 0 |
 
-In 24 of the 27 wrong parks the car stood across several free bays: to LiDAR they look like one big
+In 27 of the 34 wrong parks the car stood across several free bays: to LiDAR they look like one big
 hole. How the rule was tuned: [docs/progress.md](docs/progress.md#against-a-simple-rule).
 
 ## Quick start (macOS)

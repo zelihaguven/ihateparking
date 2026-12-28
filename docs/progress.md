@@ -394,8 +394,18 @@ The rule has one setting: how much of each side must be closed. Tuned on 24 deve
 `gap` at 0.7 then ran once on 7900-7999: 70 correct, 27 wrong, 3 stopped, 0 collisions
 ([raw](benchmarks/simple_gap_7900-7999.json)). The full stack's 97 / 0 / 3 / 0 is the stored
 dc49f04 acceptance run; the code had not changed when the rule ran, and lots 7900-7903 gave identical
-results when run again. The stack has changed since (99/100 on lots 16000-16099); the comparison was
-not repeated with the new version. Of the 27 wrong parks, 24 stood more than 45 degrees off the bay they were mostly in,
+results when run again. Of the 27 wrong parks, 24 stood more than 45 degrees off the bay they were mostly in,
 across neighbouring free bays.
+
+Repeated with the current version (28 December 2026). `gap` was tuned again on lots 6000-6023, correct
+parks: 6 at 0.5, **14** at 0.7, 13 at 0.8, 11 at 0.9. At 0.7 it then ran once on 16000-16099:
+
+| Lots 16000-16099 | Parked | Wrong parks | Stopped | Collisions |
+|---|---|---|---|---|
+| Full stack (stored acceptance run) | **99** | **0** | 1 | 0 |
+| `gap` at 0.7 ([raw](benchmarks/simple_gap_16000-16099.json)) | 66 | 34 | 0 | 0 |
+
+The parking code has not changed since that acceptance run. Of the 34 wrong parks, 27 stood more than 45
+degrees off the bay they were mostly in. `enclosed` was not repeated.
 
 A limit: this is one simple rule with one tuned setting. A better simple rule may exist.

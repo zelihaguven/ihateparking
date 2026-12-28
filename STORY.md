@@ -33,18 +33,18 @@ is not added, however many extra parks it brings.
 
 ## Where it is now
 
-On 100 new lots, run once with nothing tuned on them: **97 parked, 0 wrong parks, 0 collisions.**
-In the other three the car did not park. It now works without knowing its exact position, which
-the 74 and 99 results still relied on.
+On 100 new lots, run once with nothing tuned on them: **99 parked, 0 wrong parks, 0 collisions.**
+In the other one the car did not park. It now works without knowing its exact position, which the
+earlier results, 74 and the first 99, still relied on.
 
-Not every check was clean. After the 99, three more wrong parks showed up on the check lots. Each
+Not every check was clean. After the first 99, three more wrong parks showed up on the check lots. Each
 was fixed and then checked again on lots that had never been used.
 
 ## Is the checking worth it?
 
 I ran a simple rule on the same 100 lots: take the first gap the car fits in. Everything else,
-from the map to the safety checks, stayed the same. It parked correctly 70 times and wrongly 27
-times. Both versions had no collisions. In 24 of the wrong parks the car stood across several free
+from the map to the safety checks, stayed the same. It parked correctly 66 times and wrongly 34
+times. Both versions had no collisions. In 27 of the wrong parks the car stood across several free
 bays, because without lines they look like one big hole.
 
 My first version of the simple rule did far worse, but it was set up badly, so beating it would have
