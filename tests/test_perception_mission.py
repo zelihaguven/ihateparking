@@ -1,13 +1,16 @@
+import contextlib
+import io
 import itertools
 import math
 import unittest
 
 import numpy as np
+from scipy import ndimage
 
 from ihateparking.geometry import Pose, polygons_intersect
 from ihateparking.lidar import LidarConfig, scan, sensor_origin
-from ihateparking.mission import FRONTIER_SAME_M, MissionConfig, _frontier_goal, evaluate_parking, run_mission, scenario_lot
-from ihateparking.occupancy_map import FREE, OCCUPIED, MapWorld, OccupancyGrid
+from ihateparking.mission import FRONTIER_SAME_M, MissionConfig, _frontier_goal, evaluate_parking, main, run_mission, scenario_lot
+from ihateparking.occupancy_map import FREE, OCCUPIED, SEEN_MARGIN_M, MapWorld, OccupancyGrid
 from ihateparking.procedural_lot import generate_lot
 from ihateparking.row_lattice import fit_lattice, snap_to_row, two_car_offset
 from ihateparking.slot_detector import detect_slots
@@ -100,6 +103,19 @@ def _aisle_sweep(seed: int, scenario: str = "mixed", half_m: float = 20.0):
         if not world.is_collision(pose):
             grid.integrate(scan(pose, lot.obstacles, lot.vehicle, rng=rng))
     return lot, grid
+
+
+class MapWorldTests(unittest.TestCase):
+    def test_distances_are_those_of_the_whole_map(self) -> None:
+        lot = generate_lot(6001)
+        grid = OccupancyGrid((lot.start.x, lot.start.y))
+        grid.integrate(scan(lot.start, lot.obstacles, lot.vehicle, rng=np.random.default_rng(0)))
+        for unknown_is_obstacle in (True, False):
+            world = MapWorld(grid, lot.vehicle, lot.start, unknown_is_obstacle=unknown_is_obstacle)
+            whole = ndimage.distance_transform_edt(~world.blocked) * grid.config.resolution
+            worked_out = np.isfinite(world.distance)
+            np.testing.assert_array_equal(world.distance[worked_out], whole[worked_out])
+            self.assertTrue((whole[~worked_out] > SEEN_MARGIN_M).all())
 
 
 class SlotDetectorTests(unittest.TestCase):
@@ -260,6 +276,16 @@ class ProceduralLotTests(unittest.TestCase):
             with self.subTest(seed=seed):
                 self.assertFalse(world.is_collision(lot.start))
                 self.assertFalse(any(polygons_intersect(car.polygon(), item.polygon()) for car in cars for item in fixed))
+
+
+class MissionCommandTests(unittest.TestCase):
+    def test_wrong_arguments_get_a_usage_error(self) -> None:
+        for argv in (["--benchmark", "abc"], ["--benchmark", "10"], ["--benchmark", "12:10"], ["--benchmark", "0:1", "--workers", "0"], ["--seed", "-1"]):
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()) as err:
+                with self.assertRaises(SystemExit) as stopped:
+                    main(argv)
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn(argv[-2], err.getvalue())
 
 
 class MissionTests(unittest.TestCase):

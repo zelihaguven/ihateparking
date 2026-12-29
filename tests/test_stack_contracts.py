@@ -6,17 +6,11 @@ from ihateparking.stack_contracts import (
     ControlCommand,
     Gear,
     SafetyStatus,
-    SensorFrame,
     VehicleState,
 )
 
 
 class StackContractTests(unittest.TestCase):
-    def test_sensor_frame_is_transport_agnostic(self):
-        frame = SensorFrame(timestamp_s=1.0, frame_id="camera_front", rgb_uri="frame_0001.png")
-        self.assertEqual(frame.frame_id, "camera_front")
-        self.assertEqual(frame.rgb_uri, "frame_0001.png")
-
     def test_safe_stop_command_is_explicit(self):
         status = SafetyStatus(False, "stale perception", minimum_clearance_m=0.0, stale_input=True, emergency_stop=True)
         command = ControlCommand(

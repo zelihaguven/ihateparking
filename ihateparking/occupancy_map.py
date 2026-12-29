@@ -19,6 +19,7 @@ from .lidar import LidarScan
 from .world import VehicleSpec
 
 UNKNOWN, FREE, OCCUPIED = 0, 1, 2
+SEEN_MARGIN_M = 6.0  # more than any clearance the stack asks for (car radius plus margins, frontier_clearance_m)
 
 
 @dataclass(frozen=True)
@@ -154,6 +155,20 @@ class _Slot:
     center: tuple[float, float] = (0.0, 0.0)
 
 
+def _seen_window(states: np.ndarray, resolution: float, unknown_is_obstacle: bool) -> tuple[slice, slice]:
+    """Rows and columns seen so far, and enough around them for exact distances inside.
+
+    With unknown as an obstacle one cell more is enough: that ring is blocked,
+    and nearer than anything behind it.
+    """
+    known = states != UNKNOWN
+    if not known.any():
+        return slice(None), slice(None)
+    pad = 1 if unknown_is_obstacle else math.ceil(SEEN_MARGIN_M / resolution)
+    rows, cols = np.flatnonzero(known.any(axis=1)), np.flatnonzero(known.any(axis=0))
+    return slice(max(0, int(rows[0]) - pad), int(rows[-1]) + pad + 1), slice(max(0, int(cols[0]) - pad), int(cols[-1]) + pad + 1)
+
+
 class MapWorld:
     """A frozen snapshot of the grid, shaped like ``ParkingWorld`` for the planner."""
 
@@ -171,11 +186,17 @@ class MapWorld:
             blocked |= states == UNKNOWN
         self.blocked = blocked
         res = grid.config.resolution
-        # Distance (m) from every cell centre to the nearest blocked cell.
-        self.distance = ndimage.distance_transform_edt(~blocked) * res
-        self._distance_rows = self.distance.tolist()  # single lookups are faster in a list
-        boundary = blocked & ndimage.binary_dilation(~blocked)
+        # Distance (m) from every cell centre to the nearest blocked cell. Only
+        # worked out around what has been seen: further away it is 0 if unknown
+        # counts as blocked, and otherwise more than SEEN_MARGIN_M, kept as inf.
+        window = _seen_window(states, res, unknown_is_obstacle) if blocked.any() else (slice(None), slice(None))
+        self.distance = np.full(states.shape, 0.0 if unknown_is_obstacle else np.inf)
+        self.distance[window] = ndimage.distance_transform_edt(~blocked[window]) * res
+        # Single lookups are faster in a list; each row becomes one when first asked for.
+        self._distance_rows: list = [None] * states.shape[0]
+        boundary = blocked[window] & ndimage.binary_dilation(~blocked[window])
         rows, cols = np.nonzero(boundary)
+        rows, cols = rows + (window[0].start or 0), cols + (window[1].start or 0)
         xs, ys = grid.cell_center(rows, cols)
         self._points = np.column_stack([xs, ys])
         self._bucket = 3.0
@@ -199,7 +220,10 @@ class MapWorld:
         row, col = math.floor((y - origin[1]) / res), math.floor((x - origin[0]) / res)
         if not (0 <= row < self.grid.shape[0] and 0 <= col < self.grid.shape[1]):
             return 0.0
-        return self._distance_rows[row][col]
+        cells = self._distance_rows[row]
+        if cells is None:
+            cells = self._distance_rows[row] = self.distance[row].tolist()
+        return cells[col]
 
     def is_collision(self, pose: Pose, extra_margin: float = 0.0) -> bool:
         margin = self.collision_margin + extra_margin
