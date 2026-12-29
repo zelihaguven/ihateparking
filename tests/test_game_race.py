@@ -89,3 +89,34 @@ def test_a_car_that_was_hit_stays_on_the_road_and_straightens_up():
     assert result["wreck"] >= 0  # a parked car is never pushed into the street
     assert result["free"] and abs(result["moved"]["at"] + 4.55) < 0.05
     assert not result["full"] and result["stays"] == -1.65
+
+
+WORDS = """
+import { TR } from '%s';
+import { MISSIONS } from '%s';
+import { CREW, NTH } from '%s';
+console.log(JSON.stringify({ tr: TR, more: [...MISSIONS.flatMap(m => [m.name, m.rule, m.call, m.near, m.won, m.lost, m.tip]), ...CREW.map(c => c.name), ...NTH] }));
+"""
+TURKISH = re.compile("[çğıöşüÇĞİÖŞÜ]|[Mm]akas|[Kk]estirme|KESTİRME|Teyze|Kurye|Abi")
+
+
+def test_every_text_exists_in_both_languages():
+    files = [(GAME / f).as_uri() for f in ("lang.js", "missions.js", "race.js")]
+    run = subprocess.run([NODE, "--input-type=module", "-e", WORDS % tuple(files)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert run.returncode == 0, run.stderr
+    words = json.loads(run.stdout)
+    used = set(words["more"])
+    for name in ("game.js", "city.js"):
+        code = (GAME / name).read_text(encoding="utf-8")
+        used |= {a or b for a, b in re.findall(r"""\bt\((?:'([^'\n]*)'|"([^"\n]*)")\)""", code)}
+        for text in re.findall(r"\bt`((?:\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}|[^`$])*)`", code):
+            count = iter(range(9))
+            used.add(re.sub(r"\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}", lambda _: "{%d}" % next(count), text))
+    used = {u.replace("\\n", "\n") for u in used}
+    page = (GAME / "index.html").read_text(encoding="utf-8").split("<body", 1)[1].split("<script", 1)[0]
+    shown = {x.strip() for x in re.findall(r">([^<>]+)<", page)} | set(re.findall(r'(?:aria-label|placeholder)="([^"]+)"', page))
+    used |= {x for x in shown if re.search("[a-z]{2}|CODE", x)} - {"I hate parking", "Türkçe", "Shift", "Drive to Taksim"}
+    assert len(used) > 150
+    assert sorted(used - set(words["tr"])) == []
+    assert [k for k in words["tr"] if TURKISH.search(k)] == []  # no Turkish in the English game
+

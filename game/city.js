@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 import { car, carPark, terrace, ground, isShared } from './look.js';
+import { t } from './lang.js';
 export { car };
 const { PI, sin, cos, atan2, hypot, floor, abs, max, min } = Math;
 export const C = { sky: '#2b1c66', road: '#2f2658', paint: '#cfc3e6', pink: '#ff2f86', cyan: '#6ff5e4', cream: '#fff1c9', cars: ['#8d93a3', '#15161c', '#d9dbe2', '#2a3560', '#5a1626'], taxi: '#0a6f78' };
@@ -78,7 +79,7 @@ function fork(world, solid) {
     const map = canvas(512, 512 * 2.6 / w, (q, W, H) => { q.fillStyle = colour; q.fillRect(0, 0, W, H); q.strokeStyle = '#fff'; q.lineWidth = 10; q.strokeRect(12, 12, W - 24, H - 24); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `${H * 0.4}px Anton`; q.fillText(big, W / 2, H * 0.5, W - 60); q.font = `${H * 0.24}px Anton`; q.fillText(small, W / 2, H * 0.83); });
     const m = new T.Mesh(new T.PlaneGeometry(w, 2.6), new T.MeshBasicMaterial({ map, toneMapped: false })); m.position.set(...up(d, 7.1)); m.rotation.y = p.yaw - PI / 2; m.translateZ(0.3); world.add(m);
   };
-  sign(3.2, 5.6, route.place.sign + '  ↑', 'wide and long', '#3d2f86'); sign(-3.2, 5.6, 'KESTİRME  ↗', 'short and narrow', '#c2186a');
+  sign(3.2, 5.6, route.place.sign + '  ↑', t('wide and long'), '#3d2f86'); sign(-3.2, 5.6, `${t('SHORT CUT')}  ↗`, t('short and narrow'), '#c2186a');
   for (const d of [7, -7]) solid.push(tube(0.16, 0.2, 8.6, ...up(d, 4.3), '#3a3846', 10)); solid.push(tint(moved(new T.BoxGeometry(0.25, 0.25, 14), ...up(0, 8.6), 0, p.yaw), '#3a3846'));
 }
 
@@ -86,7 +87,7 @@ function fork(world, solid) {
 export function finish(s) {
   const g = new T.Group(), p = main.at(s), chequer = canvas(256, 64, (q, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(x * 16, y * 16, 16, 16); } });
   g.add(flat(12, 3, new T.MeshLambertMaterial({ map: chequer, emissive: '#fff', emissiveMap: chequer, emissiveIntensity: 0.25 }), p.x, p.y, p.yaw - PI / 2, 0.05));
-  const map = canvas(1024, 170, (q, w, h) => { q.fillStyle = C.pink; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '130px Anton'; q.fillText('FINISH', w / 2, 134); for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) for (const e of [0, w - 228]) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(e + x * 57, y * 57, 57, 57); } });
+  const map = canvas(1024, 170, (q, w, h) => { q.fillStyle = C.pink; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '130px Anton'; q.fillText(t('FINISH'), w / 2, 134); for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) for (const e of [0, w - 228]) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(e + x * 57, y * 57, 57, 57); } });
   const banner = new T.Mesh(new T.PlaneGeometry(13.4, 2.2), new T.MeshBasicMaterial({ map, toneMapped: false })); banner.position.set(p.x, 6.6, -p.y); banner.rotation.y = p.yaw - PI / 2; g.add(banner);
   for (const d of [6.8, -6.8]) { const q = main.at(s, d); g.add(new T.Mesh(tube(0.16, 0.2, 7.8, q.x, 3.9, -q.y, '#3a3846', 10), trimLike)); }
   return g;
@@ -118,7 +119,7 @@ export function city(scene) {
   world.low.add(flat(11, 170, ROAD, JUNCTION + 6, 0, 0, 0.13)); // the cross street
   for (let i = 0; i < 9; i++) world.add(flat(2.6, 0.6, paintMaterial, JUNCTION - 5, -5.2 + i * 1.3, 0, 0.14), flat(2.6, 0.6, paintMaterial, JUNCTION + 16, -5.2 + i * 1.3, 0, 0.14));
   world.add(words(route.place.sign, 9.5, 54 / route.place.sign.length, -14, 0, -PI / 2, 0.12));
-  for (const back of [75, 40]) { const p = main.at(main.from - back, -3.1); world.add(words('KESTİRME', 5, 9, p.x, p.y, p.yaw - PI / 2, 0.35)); } // the short cut
+  for (const back of [75, 40]) { const p = main.at(main.from - back, -3.1); world.add(words(t('SHORT CUT'), 5, 9, p.x, p.y, p.yaw - PI / 2, 0.35)); } // the short cut
   fork(world, solid);
 
   // a rail wherever the road runs beside water, and the people who fish there day and night

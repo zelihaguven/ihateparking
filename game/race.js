@@ -5,9 +5,9 @@ export const SEATS = 4, WAIT = 7, COUNT = 3; // cars, seconds for others to join
 export const NTH = ['1st', '2nd', '3rd', '4th'];
 /* pace: metres a second on a free road. nerve: how small a gap is good enough. short: how often it takes the short cut. */
 export const CREW = [
-  { name: 'Abi', pace: 24.5, nerve: 1.9, short: 0.35, turbo: 1 },
-  { name: 'Teyze', pace: 23, nerve: 2.5, short: 0, turbo: 0.35 },
-  { name: 'Kurye', pace: 23.5, nerve: 2.05, short: 1, turbo: 0.6 },
+  { name: 'Big Bro', pace: 24.5, nerve: 1.9, short: 0.35, turbo: 1 },
+  { name: 'Auntie', pace: 23, nerve: 2.5, short: 0, turbo: 0.35 },
+  { name: 'Courier', pace: 23.5, nerve: 2.05, short: 1, turbo: 0.6 },
 ];
 /* two rows of two, everybody behind the line */
 export const slot = (seat, from) => ({ s: from - (seat >> 1) * 8, d: seat % 2 ? -4.55 : -1.65 });

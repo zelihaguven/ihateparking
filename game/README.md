@@ -26,6 +26,7 @@ python3 -m http.server --directory game 8000
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `lang.js` | Every text in English and Turkish. The game starts in the browser's language, a button on the start screen changes it |
 | `missions.js` | The short missions: road, street and rule of each one |
 | `race.js` | The race: rules and the three computer drivers |
 | `net.js` | Racing against other people, without a server of our own |
@@ -62,7 +63,7 @@ What differs from the Python missions:
 ## The race
 
 Four cars, first to the finish line, on any of the five roads. *Race* starts within seconds: whoever
-presses it at the same time is in the same race, and Abi, Teyze and Kurye take the empty seats.
+presses it at the same time is in the same race, and Big Bro, Auntie and Courier (Abi, Teyze and Kurye) take the empty seats.
 *Race a friend* shows a code of four letters: a friend opens the link or types the code. The last letter also
 says which road it is. The race waits until you are back from the app you sent the link with.
 
