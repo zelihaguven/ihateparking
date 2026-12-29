@@ -24,6 +24,7 @@ python3 -m http.server --directory game 8000
 | `streets.js` | The parking streets, made from a seed |
 | `city.js` | The five routes and the picture: Istanbul, cars, lights |
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
+| `finish.js` | The last step of the picture: lights glow, corners are darker. Phones get the glow only, and a slow machine drops both |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
 | `lang.js` | Every text in English and Turkish. The game starts in the browser's language, a button on the start screen changes it |
