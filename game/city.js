@@ -103,18 +103,21 @@ export function tag(colour) {
 export function city(scene) {
   const rnd = seeded(5), solid = [], shine = [], world = new T.Group(); scene.add(world);
   const on = (r, p, edge) => { const f = r.find(p); return (r === main || (f.s > cut.from && f.s < cut.to)) && abs(f.d) < r.half(f.s) + edge; }, other = r => r === main ? cut : main, forked = (r, s) => s > r.from - 5 && s < r.to + 5;
-  const ribbon = (from, to, a, b, colour, h, dash = 0, road = main, edge = null) => { // a strip along a road between two offsets, left out within edge of the other road
-    const v = []; for (let s = from; s < to; s += dash ? dash * 2 : 2) { const e = min(to, s + (dash || 2)), p = road.at(s, a(s)), q = road.at(s, b(s)), r = road.at(e, b(e)), t = road.at(e, a(e)); if (edge !== null && forked(road, s) && [p, q, r, t].some(k => on(other(road), k, edge))) continue; v.push(p.x, h, -p.y, t.x, h, -t.y, r.x, h, -r.y, p.x, h, -p.y, r.x, h, -r.y, q.x, h, -q.y); }
+  const ribbon = (from, to, a, b, colour, h, dash = 0, road = main, edge = null, k = h) => { // a strip along a road between two offsets, left out within edge of the other road
+    const v = []; for (let s = from; s < to; s += dash ? dash * 2 : 2) { const e = min(to, s + (dash || 2)), p = road.at(s, a(s)), q = road.at(s, b(s)), r = road.at(e, b(e)), t = road.at(e, a(e)); if (edge !== null && forked(road, s) && [p, q, r, t].some(e => on(other(road), e, edge))) continue; v.push(p.x, h, -p.y, t.x, h, -t.y, r.x, k, -r.y, p.x, h, -p.y, r.x, k, -r.y, q.x, k, -q.y); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(v.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(v.filter((_, i) => i % 3 !== 1).map(k => k / 5), 2)); const m = new T.Mesh(g, colour); m.receiveShadow = true; world.low.add(m);
   };
   const kind = PLACES.indexOf(route.place), wet = route.wet, shore = (s, side) => [12, 28].some(d => { const p = route.at(s, side * d); return wet(p.x, p.y); }), sJ = route.sOf(JUNCTION), sEnd = route.length, k = v => () => v, wide = i => s => i * main.half(s), stripe = paintMaterial, ROAD = ground(kind === 3 ? 'cobble' : 'asphalt'), BACK = ground('cobble'), SLABS = ground('pavement'); world.low = new T.Group(); world.add(world.low);
   const taken = [], small = [], mark = (name, x, y, yaw = 0, size = 1, room = 0, h = 0) => { const m = model(name); if (room) taken.push([x, y, room]); if (!m) return; m.scale.setScalar(size); world.add(put(m, x, y, yaw)); m.position.y = h; }, free = (x, y, r = 0) => taken.every(t => hypot(t[0] - x, t[1] - y) > t[2] + r);
   // ground: land on both shores, water between
-  const land = new T.MeshLambertMaterial({ color: '#15131f' }), waterM = ground('water', '#0b1238');
+  const land = ground('pavement', '#5d5866'), waterM = ground('water', '#0b1238');
   world.low.add(flat(3400, 2200, waterM, -500, 0, 0, -1.4), ...route.place.land.map(([a, b, c, d]) => flat(b - a, d - c, land, (a + b) / 2, (c + d) / 2, 0, -0.06)));
   for (let i = 0; i < 260; i++) { const x = -350 + rnd() * (kind === 1 ? 330 : 190), y = -150 + (rnd() < 0.5 ? -1 : 1) * (12 + rnd() * 130), near = route.find({ x, y }); if (!wet(x, y, -4) || abs(near.d) < 12) continue; shine.push(box(1.5 + rnd() * 5, 0.02, 0.18, x, -1.36, -y, rnd() < 0.7 ? '#4a47a8' : '#a9669b')); }
   const KERB = SLABS, narrow = 1.6; ribbon(0, sEnd + 1, wide(-1), wide(1), ROAD, 0.0); ribbon(cut.from - 4, cut.to + 4, s => -cut.half(s), s => cut.half(s), BACK, 0.01, 0, cut);
   for (const i of [1, -1]) { const o = i > 0 ? 0 : 3.4, n = i > 0 ? 0 : narrow; ribbon(68, sEnd, s => i * main.half(s) - o, s => i * main.half(s) - o + 3.4, KERB, 0.12, 0, main, 0.1); ribbon(cut.from, cut.to, s => i * cut.half(s) - n, s => i * cut.half(s) - n + narrow, KERB, 0.12, 0, cut, 0.1); }
+  // kerb stones: a granite edge on top and its side towards the road
+  const granite = new T.MeshLambertMaterial({ color: '#8d8272', side: T.DoubleSide }), shade = new T.MeshLambertMaterial({ color: '#544c44', side: T.DoubleSide });
+  for (const i of [1, -1]) for (const [road, from, to] of [[main, 68, sEnd], [cut, cut.from, cut.to]]) { const e = d => s => i * (road.half(s) + d), top = i > 0 ? [e(0), e(0.2)] : [e(0.2), e(0)]; ribbon(from, to, ...top, granite, 0.135, 0, road, 0.1); ribbon(from, to, e(0), e(0.001), shade, 0, 0, road, 0.1, 0.135); if (road === main) ribbon(from, to, e(3.4), e(3.42), shade, -1.5, 0, road, 0.1, 0.12); }
   world.low.add(flat(66, 96, ROAD, PLAZA.x - 6, PLAZA.y, 0, -0.01), flat(60, 700, SLABS, 98, 0, 0, -0.01));
   ribbon(82, sJ - 8, k(0.12), k(0.24), stripe, 0.03); ribbon(82, sJ - 8, k(-0.24), k(-0.12), stripe, 0.03); for (const d of [3.1, -3.1]) ribbon(84, sJ - 10, k(d - 0.07), k(d + 0.07), stripe, 0.03, 3);
   world.low.add(flat(11, 170, ROAD, JUNCTION + 6, 0, 0, 0.13)); // the cross street
