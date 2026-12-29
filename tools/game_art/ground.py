@@ -37,6 +37,13 @@ def pavement(out):
     save(out, "pavement", np.dstack([v, v * .97, v * 1.02]), grain * .25 - joint * 5 + tilt * (fx - .5) * 1.5, np.clip(.60 + .05 * grain + .05 * tone, 0, 1), .14)
 
 
+def cobble(out):
+    """Small granite cubes, 28 x 28 to a tile, every row moved half a stone and worn round."""
+    y, x = np.mgrid[0:N, 0:N] / N; k = 28; wobble = noise(2, 14, .6) * .06; r = np.floor(y * k) % k; u = (x * k + (r % 2) * .5 + wobble) % k; c = np.floor(u) % k; fx, fy = u % 1, (y * k) % 1; at = (r.astype(int), c.astype(int))
+    edge = np.minimum(np.minimum(fx, 1 - fx), np.minimum(fy, 1 - fy)); joint = np.clip(1 - edge / .09, 0, 1); round_ = np.sqrt(np.clip(edge / .32, 0, 1)); tone = rng.normal(size=(k, k))[at]; low = rng.normal(size=(k, k))[at]; grain = noise(90, 420, .3); dirt = noise(1, 9, 1.1)
+    v = (.17 + .028 * tone + .012 * grain + .014 * dirt) * (1 - .6 * joint); save(out, "cobble", np.dstack([v, v * .97, v * 1.04]), round_ * 7 + low * .5 + grain * .2, np.clip(.50 + .05 * tone + .3 * joint, 0, 1), .13)
+
+
 def water(out):
     h = noise(3, 60, 1.5); save(out, 'water', np.full((N, N, 3), .5), h, np.full((N, N), .3), 2.6); (out / 'water.webp').unlink(); (out / 'water_r.webp').unlink()
 
@@ -46,4 +53,4 @@ def wet(out):
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); asphalt(out); pavement(out); water(out); wet(out)
+    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); asphalt(out); pavement(out); water(out); wet(out); cobble(out)

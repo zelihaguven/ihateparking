@@ -25,7 +25,7 @@ python3 -m http.server --directory game 8000
 | `city.js` | The five routes and the picture: Istanbul, cars, lights |
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
-| `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `art/` | Houses, landmarks, street things, cars and ground, made by the scripts in `tools/game_art` |
 | `lang.js` | Every text in English and Turkish. The game starts in the browser's language, a button on the start screen changes it |
 | `missions.js` | The short missions: road, street and rule of each one |
 | `race.js` | The race: rules and the three computer drivers |
@@ -39,9 +39,14 @@ scans and checks that they build the same map, find the same bays and plan route
 The player gets help the code does not: the free spaces are marked. Both are judged by the same rule, 65% inside
 the space and at most 22° crooked. The Python missions ask for 80% and 15°.
 
-The houses and cars are modelled by Python scripts in Blender. The night light is worked out once there and stored in
-each house's texture, so the browser only has to draw it. To make them again: `pip install bpy pillow numpy fonttools`, then
-`python tools/game_art/buildings.py OUT FONT.ttf`, `cars.py OUT` and `ground.py OUT`.
+Each place has its own houses and landmarks: old stone fronts, the tram and the Republic Monument in Taksim, plane trees and
+Dolmabahçe in Beşiktaş, market stalls and the bull in Kadıköy, brick, cobbles and the tower in Galata, office blocks and bus
+stops in Şişli. The roads themselves are made up, they do not follow the real map.
+
+All of it is modelled by Python scripts in Blender. The night light is worked out once there and stored in the textures, or
+in the corner colours of small things, so the browser only has to draw it. The page first loads what the first place needs and
+gets the rest while you look at the start screen. To make them again: `pip install bpy pillow numpy fonttools`, then
+`python tools/game_art/buildings.py OUT FONT.ttf`, `places.py OUT FONT.ttf`, `cars.py OUT` and `ground.py OUT`.
 The sounds are cut by `python tools/game_art/sounds.py RECORDINGS game/sound`.
 
 What differs from the Python missions:
