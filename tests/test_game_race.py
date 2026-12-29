@@ -1,6 +1,7 @@
 """The race in the browser game: do the computer drivers reach the line, and is the order right?"""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -40,3 +41,29 @@ def test_computer_drivers_finish_in_traffic():
     assert result["middle"] == 450 and result["after"] == 620  # half of the short cut is half of the long way
     assert all(abs(d) < 5 for d in result["off"])
     assert result["tie"] == [1, 3]  # the same on every screen, wherever the cars have rolled to
+
+
+def test_page_ids_are_unique_and_exist():
+    page, code = (GAME / "index.html").read_text(encoding="utf-8"), (GAME / "game.js").read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert sorted(ids) == sorted(set(ids))
+    assert set(re.findall(r"\$\('([^']+)'\)", code)) <= set(ids)
+
+
+MISSIONS = """
+import { MISSIONS, failed, timeLeft, best } from '%s';
+const now = { trip: 50, clock: 20, bumps: 0, left: 30, taken: false }, [ferry, wedding, taxi] = MISSIONS, store = {};
+const is = (m, x) => failed(m, { ...now, ...x });
+console.log(JSON.stringify({ fine: MISSIONS.map(m => is(m, {})), late: is(ferry, { clock: 70 }), scratched: [is(wedding, { bumps: 1 }), is(ferry, { bumps: 3 })], taken: is(taxi, { taken: true }),
+  out: MISSIONS.map(m => is(m, { left: 0 })), left: [timeLeft(ferry, 50), timeLeft(wedding, 50)], best: [best(store, 0), best(store, 0, 90), best(store, 0, 95), best(store, 0, 80), best(store, 1), best({ missions: 'nonsense' }, 0)] }));
+"""
+
+
+def test_missions():
+    run = subprocess.run([NODE, "--input-type=module", "-e", MISSIONS % (GAME / "missions.js").as_uri()], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    assert result["fine"] == [False] * 3 and result["out"] == [True] * 3
+    assert result["late"] and result["taken"] and result["scratched"] == [True, False]
+    assert result["left"] == [70, None]
+    assert result["best"] == [None, 90, 90, 80, None, None]
