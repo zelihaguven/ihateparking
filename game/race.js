@@ -5,9 +5,9 @@ export const SEATS = 4, WAIT = 7, COUNT = 3; // cars, seconds for others to join
 export const NTH = ['1st', '2nd', '3rd', '4th'];
 /* pace: metres a second on a free road. nerve: how small a gap is good enough. short: how often it takes the short cut. */
 export const CREW = [
-  { name: 'Abi', pace: 24.5, nerve: 1.9, short: 0.35, turbo: 1 },
-  { name: 'Teyze', pace: 23, nerve: 2.5, short: 0, turbo: 0.35 },
-  { name: 'Kurye', pace: 23.5, nerve: 2.05, short: 1, turbo: 0.6 },
+  { name: 'Big Bro', pace: 24.5, nerve: 1.9, short: 0.35, turbo: 1 },
+  { name: 'Auntie', pace: 23, nerve: 2.5, short: 0, turbo: 0.35 },
+  { name: 'Courier', pace: 23.5, nerve: 2.05, short: 1, turbo: 0.6 },
 ];
 /* two rows of two, everybody behind the line */
 export const slot = (seat, from) => ({ s: from - (seat >> 1) * 8, d: seat % 2 ? -4.55 : -1.65 });
@@ -19,7 +19,7 @@ export const order = (all, roads) => [...all].sort((a, b) => (a.done || 1e9) - (
 
 /* everything on this racer's road that it could run into: { s, d, v along the road, it } */
 function around(r, { traffic, parked }, all) {
-  const list = r.on === 'main' ? traffic.filter(c => c.s > -50 && !c.hurt).map(c => ({ s: c.s, d: c.d, v: c.v * c.dir, it: c })) : parked.filter(c => !c.hurt).map(c => ({ s: c.s, d: c.d, v: 0, it: c }));
+  const list = r.on === 'main' ? traffic.filter(c => c.s > -50 && !c.hurt).map(c => ({ s: c.s, d: c.d + (c.off ?? 0), v: c.v * c.dir, it: c })) : parked.filter(c => !c.hurt).map(c => ({ s: c.s, d: c.d + (c.off ?? 0), v: 0, it: c }));
   for (const o of all) if (o !== r && o.on === r.on && !o.done) list.push({ s: o.s, d: o.d, v: o.v, racer: o });
   return list;
 }
@@ -36,16 +36,27 @@ export function drive(r, dt, world, all, rush = 0) { // rush: metres behind (+) 
   }
   let room = ROOM, lead = 0; for (const o of near) { const e = o.s - r.s - 4.7; if (e > -2 && abs(o.d - r.d) < 1.95 && e < room) { room = e; lead = o.v; } }
   r.boost = min(1, r.boost + dt * 0.05 * r.turbo); if (r.boosting && (r.boost <= 0.02 || room < 25)) r.boosting = false; else if (!r.boosting && r.boost > 0.45 && room > 70 && r.v > 18) r.boosting = true; if (r.boosting) r.boost -= dt / 3;
-  const top = (r.boosting ? 31 : r.pace) * (1 + clamp(rush / 400, -0.1, 0.15)) * (r.on === 'cut' ? 0.9 : 1), safe = room >= ROOM ? top : max(0, lead + sign(room - 1.5) * sqrt(2 * 7 * abs(room - 1.5))), want = r.done ? max(0, sqrt(max(0, 2 * 7 * (finish + 34 - (r.seat % 2) * 9 - r.s)))) : min(top, safe);
+  const top = min(road.calm(r.s) * 1.05, r.boosting ? 31 : r.pace) * (1 + clamp(rush / 400, -0.1, 0.15)) * (r.on === 'cut' ? 0.9 : 1), safe = room >= ROOM ? top : max(0, lead + sign(room - 1.5) * sqrt(2 * 7 * abs(room - 1.5))), want = r.done ? max(0, sqrt(max(0, 2 * 7 * (finish + 34 - (r.seat % 2) * 9 - r.s)))) : min(top, safe);
   r.v += clamp(want - r.v, -15 * dt, (r.boosting ? 11 : r.v < 14 ? 7 : 4) * dt); r.v = max(0, r.v);
   const wide = road.half(r.s) - 1.05; let aim = clamp(r.lane ?? r.d, -wide, wide); // never into a car that is level with us
   for (const o of near) { const e = o.s - r.s, reach = 5.4 + abs(o.v - r.v) * 0.25; if (abs(e) < reach && (o.d - r.d) * (aim - r.d) > 0 && abs(o.d - r.d) < abs(aim - r.d) + 2) { const gap = abs(o.d - r.d) - 2.05, to = r.d + sign(aim - r.d) * gap; aim = aim > r.d ? min(aim, to) : max(aim, to); } }
-  const slide = clamp((aim - r.d) * 2.2, -1, 1) * min(4.2, r.v * 0.24); r.lean += (slide - r.lean) * min(1, dt * 7);
+  const slide = clamp((aim - r.d) * 2.2, -1, 1) * min(4.2, max(r.v, r.done ? 0 : 3) * 0.24); r.lean += (slide - r.lean) * min(1, dt * 7);
   r.d = clamp(r.d + r.lean * dt, -wide, wide); r.s += r.v * dt; roads(r, world);
-  for (const o of near) if (o.it && !r.sore && !o.it.hurt && abs(o.s - r.s) < 4.2 && abs(o.d - r.d) < 1.8) { r.sore = 1; r.v *= 0.45; knock(o.it, sign(o.d - r.d) || 1); }
+  for (const o of near) if (o.it && !r.sore && !o.it.hurt && abs(o.s - r.s) < 4.2 && abs(o.d - r.d) < 1.8) { const side = sign(o.d - r.d) || 1, out = abs(o.d - side * 2.15) > wide ? -side : side; r.sore = 1; r.v *= 0.45; r.lane = o.d - out * 2.15; r.lean = -out * 4.2; r.think = 0.6; knock(o.it, out); } // round it, not through it
 }
-/* a car in the way is thrown aside, the same as when the player hits one */
-export function knock(c, side) { c.hurt = 2.4; c.shove = -side * (c.dir < 0 ? -1 : 1); c.near = 0; c.halt = 0.5; }
+/* a car that was hit is pushed a little to one side (1: left of the road) and stops. It stays in one piece and on the road */
+export function knock(c, side) { if (c.parked) side = sign(c.d); /* towards its wall, never into the street */ c.hurt = 1.2; c.slip = side * 2.4; c.twist = side * 0.05; c.near = 0; c.halt = 0.6; }
+/* where a car stands across the road: its lane, and off metres beside it after a push or during a change of lane. Called for every car at every step */
+export function settle(c, dt, half) {
+  c.hurt = max(0, (c.hurt || 0) - dt); c.off ||= 0; c.slip = (c.slip || 0) * Math.exp(-5 * dt); c.twist = (c.twist || 0) * Math.exp(-4 * dt); let v = c.slip;
+  if (!c.hurt && !c.parked) v -= sign(c.off) * min(abs(c.off) / dt, clamp(abs(c.off) * 1.6, 0.3, 2.2) * min(1, c.v / 4)); // back to the lane, as fast as wheels allow
+  const edge = max(abs(c.d), half - 1), was = c.off; c.off = clamp(c.off + v * dt, -edge - c.d, edge - c.d); c.lean = (c.off - was) / dt; const to = clamp(Math.atan2(c.lean, max(6, abs(c.v || 0))), -0.2, 0.2) * (c.dir < 0 ? -1 : 1) + c.twist; c.turn = (c.turn || 0) + (to - (c.turn || 0)) * min(1, dt * 7);
+}
+/* flashing the lights: the car ahead moves over if the other lane is free. Returns whether it did */
+export function moveOver(c, others) {
+  const to = c.d < -3 ? -1.65 : -4.55; if (others.some(o => o !== c && abs(o.s - c.s) < 10 && abs(o.d + (o.off ?? 0) - to) < 2)) return false;
+  c.off = (c.off || 0) + c.d - to; c.d = to; return true;
+}
 function roads(r, { main, cut }) { // onto the short cut and off it again
   if (r.on === 'main' && r.short && r.s >= main.from && r.s < main.from + 25) { r.on = 'cut'; r.s += cut.from - main.from; r.short = false; } else if (r.on === 'cut' && r.s >= cut.to) { r.on = 'main'; r.s += main.to - cut.to; }
 }

@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
 SCRIPT = """
 import * as Race from '%s';
 // a straight main road, and a short cut between 300 and 600 m that is 60 m shorter
-const at = (s, d) => ({ x: s, y: d, yaw: 0 }), main = { from: 300, to: 600, half: () => 6, at }, cut = { from: 300, to: 540, half: () => 3.6, at };
+const at = (s, d) => ({ x: s, y: d, yaw: 0 }), main = { from: 300, to: 600, half: () => 6, calm: () => 99, at }, cut = { from: 300, to: 540, half: () => 3.6, calm: () => 99, at };
 let seed = 5; Math.random = () => (seed = seed * 16807 %% 2147483647) / 2147483647;
 const traffic = Array.from({ length: 16 }, (_, i) => ({ s: 60 + i * 55, d: i %% 3 ? (i %% 2 ? -1.65 : -4.55) : 1.65, dir: i %% 3 ? 1 : -1, v: 11, hurt: 0 }));
 const world = { main, cut, traffic, parked: [], finish: 1000 }, all = Race.CREW.map((c, i) => Race.racer(i, 30, c));
@@ -67,3 +67,56 @@ def test_missions():
     assert result["late"] and result["taken"] and result["scratched"] == [True, False]
     assert result["left"] == [70, None]
     assert result["best"] == [None, 90, 90, 80, None, None]
+
+
+CARS = """
+import { knock, settle, moveOver } from '%s';
+const car = (dir, d, extra) => ({ dir, d, s: 100, v: 12, ...extra }), run = (c, seconds, half = 6) => { let out = 0, turn = 0; for (let t = 0; t < seconds; t += 0.05) { settle(c, 0.05, half); out = Math.max(out, Math.abs(c.d + c.off)); turn = Math.max(turn, Math.abs(c.turn)); } return { at: c.d + c.off, out, turn, end: c.turn }; };
+const hit = (dir, d, side) => { const c = car(dir, d); knock(c, side); return run(c, 6); };
+const wreck = car(0, 2.85, { parked: true, v: 0 }); knock(wreck, -1); run(wreck, 6, 3.6);
+const one = car(1, -1.65), free = moveOver(one, [one, car(1, -4.55, { s: 130 })]), moved = run(one, 6), two = car(1, -1.65), full = moveOver(two, [two, car(1, -4.55, { s: 104 })]);
+console.log(JSON.stringify({ hits: [hit(1, -4.55, -1), hit(1, -1.65, 1), hit(-1, 4.55, 1), hit(-1, 1.65, -1)], wreck: wreck.off, free, moved, full, stays: two.d }));
+"""
+
+
+def test_a_car_that_was_hit_stays_on_the_road_and_straightens_up():
+    run = subprocess.run([NODE, "--input-type=module", "-e", CARS % (GAME / "race.js").as_uri()], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    for hit, lane in zip(result["hits"], (-4.55, -1.65, 4.55, 1.65)):
+        assert abs(hit["at"] - lane) < 0.05 and hit["out"] <= 5.01, hit
+        assert hit["turn"] < 0.26 and abs(hit["end"]) < 0.01, hit
+    assert result["wreck"] >= 0  # a parked car is never pushed into the street
+    assert result["free"] and abs(result["moved"]["at"] + 4.55) < 0.05
+    assert not result["full"] and result["stays"] == -1.65
+
+
+WORDS = """
+import { TR } from '%s';
+import { MISSIONS } from '%s';
+import { CREW, NTH } from '%s';
+console.log(JSON.stringify({ tr: TR, more: [...MISSIONS.flatMap(m => [m.name, m.rule, m.call, m.near, m.won, m.lost, m.tip]), ...CREW.map(c => c.name), ...NTH] }));
+"""
+TURKISH = re.compile("[çğıöşüÇĞİÖŞÜ]|[Mm]akas|[Kk]estirme|KESTİRME|Teyze|Kurye|Abi")
+
+
+def test_every_text_exists_in_both_languages():
+    files = [(GAME / f).as_uri() for f in ("lang.js", "missions.js", "race.js")]
+    run = subprocess.run([NODE, "--input-type=module", "-e", WORDS % tuple(files)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert run.returncode == 0, run.stderr
+    words = json.loads(run.stdout)
+    used = set(words["more"])
+    for name in ("game.js", "city.js"):
+        code = (GAME / name).read_text(encoding="utf-8")
+        used |= {a or b for a, b in re.findall(r"""\bt\((?:'([^'\n]*)'|"([^"\n]*)")\)""", code)}
+        for text in re.findall(r"\bt`((?:\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}|[^`$])*)`", code):
+            count = iter(range(9))
+            used.add(re.sub(r"\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}", lambda _: "{%d}" % next(count), text))
+    used = {u.replace("\\n", "\n") for u in used}
+    page = (GAME / "index.html").read_text(encoding="utf-8").split("<body", 1)[1].split("<script", 1)[0]
+    shown = {x.strip() for x in re.findall(r">([^<>]+)<", page)} | set(re.findall(r'(?:aria-label|placeholder)="([^"]+)"', page))
+    used |= {x for x in shown if re.search("[a-z]{2}|CODE", x)} - {"I hate parking", "Türkçe", "Shift", "Drive to Taksim"}
+    assert len(used) > 150
+    assert sorted(used - set(words["tr"])) == []
+    assert [k for k in words["tr"] if TURKISH.search(k)] == []  # no Turkish in the English game
+

@@ -1,21 +1,32 @@
-/* What you see: Istanbul at night, on three ways to a parking space. No game rules here.
+/* What you see: Istanbul at night, on five ways to a parking space. No game rules here.
  * Game coordinates are (x, y) in metres; on screen that is x to the right and y away from the viewer. */
 import * as T from 'three';
 import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 import { car, carPark, terrace, ground, isShared } from './look.js';
+import { t } from './lang.js';
 export { car };
 const { PI, sin, cos, atan2, hypot, floor, abs, max, min } = Math;
 export const C = { sky: '#2b1c66', road: '#2f2658', paint: '#cfc3e6', pink: '#ff2f86', cyan: '#6ff5e4', cream: '#fff1c9', cars: ['#8d93a3', '#15161c', '#d9dbe2', '#2a3560', '#5a1626'], taxi: '#0a6f78' };
 export const PLAZA = { x: -1340, y: -150 }, JUNCTION = -52;
 
-/* ---------- the three routes. They all leave the same car park and end in the same kind of street ----------
+/* ---------- the five routes. They all leave the same car park and end in the same kind of street ----------
  * long: the main road's way round. cut: the short way through the back streets, leaving to the right and coming back.
  * land: rectangles [x from, x to, y from, y to]; everything else is water. */
 const START = [[-1380, -150], [-1340, -150], [-1250, -150], [-1150, -150], [-1105, -150], [-1080, -150]], END = [[-70, 0], [-40, 0], [0, 0], [66, 0]], WEST = [-612, -352, -500, 200];
+/* a road of straights and round corners: every corner of the line is cut with a curve of r metres */
+const corners = (line, r) => line.flatMap((p, i) => {
+  const a = line[i - 1], b = line[i + 1]; if (!a || !b) return [p]; const u = hypot(a[0] - p[0], a[1] - p[1]), v = hypot(b[0] - p[0], b[1] - p[1]), from = [(a[0] - p[0]) / u, (a[1] - p[1]) / u], to = [(b[0] - p[0]) / v, (b[1] - p[1]) / v];
+  const half = Math.acos(max(-1, min(1, from[0] * to[0] + from[1] * to[1]))) / 2, back = min(r / Math.tan(half), u / 2, v / 2), R = back * Math.tan(half), m = hypot(from[0] + to[0], from[1] + to[1]), c = [p[0] + (from[0] + to[0]) / m * R / sin(half), p[1] + (from[1] + to[1]) / m * R / sin(half)];
+  const w = atan2(p[1] + from[1] * back - c[1], p[0] + from[0] * back - c[0]), e = atan2(p[1] + to[1] * back - c[1], p[0] + to[0] * back - c[0]), turn = atan2(sin(e - w), cos(e - w)); return Array.from({ length: 7 }, (_, k) => [c[0] + R * cos(w + turn * k / 6), c[1] + R * sin(w + turn * k / 6)]);
+});
 export const PLACES = [
   { name: 'Taksim', sign: 'TAKSİM', long: [[-1020, -138], [-985, -84], [-935, -6], [-860, 44], [-740, 52], [-620, 40], [-560, -10], [-520, -84], [-470, -136]], cut: [[-1020, -156], [-965, -178], [-905, -168], [-850, -186], [-780, -190], [-715, -166], [-650, -172], [-590, -184], [-525, -164]], via: [[-420, -150], [-395, -150], [-340, -150], [-250, -150], [-205, -138], [-172, -98], [-140, -30], [-100, -2]], land: [[-1640, -600, -700, 66], WEST, [-252, 348, -350, 550]] },
   { name: 'Beşiktaş', sign: 'BEŞİKTAŞ', long: [[-1015, -134], [-990, -70], [-985, 20], [-930, 84], [-840, 92], [-780, 40], [-700, 20], [-610, 34], [-555, -20], [-515, -96], [-465, -140]], cut: [[-1015, -158], [-950, -186], [-880, -206], [-820, -180], [-750, -168], [-690, -196], [-620, -202], [-550, -172]], via: [[-420, -150], [-395, -150], [-340, -150], [-295, -155], [-245, -143], [-200, -146], [-158, -128], [-130, -88], [-116, -40], [-97, -9]], land: [[-1640, -600, -700, 106], WEST, [-353, 348, -167, 550]] },
   { name: 'Kadıköy', sign: 'KADIKÖY', long: [[-1020, -140], [-960, -100], [-925, -20], [-850, 20], [-770, -14], [-690, 10], [-640, 74], [-570, 70], [-530, -10], [-500, -96], [-455, -142]], cut: [[-1020, -157], [-955, -176], [-890, -200], [-830, -196], [-770, -170], [-700, -176], [-640, -206], [-570, -190], [-510, -162]], via: [[-420, -150], [-395, -150], [-350, -150], [-312, -138], [-240, -90], [-153, -32], [-112, -7]], land: [[-1640, -600, -700, 220], [-612, -322, -500, 200], [-168, 348, -350, 550]] },
+  // hairpins up and down the hill
+  { name: 'Galata', sign: 'GALATA', long: corners([[-1060, -150], [-996, -150], [-996, 45], [-930, 45], [-930, -65], [-864, -65], [-864, 45], [-798, 45], [-798, -150], [-600, -150]], 32), cut: corners([[-1060, -150], [-1010, -158], [-965, -270], [-880, -270], [-860, -190], [-770, -190], [-740, -270], [-680, -250], [-650, -150], [-600, -150]], 26), via: [[-420, -150], [-395, -150], [-340, -150], [-250, -150], [-205, -156], [-168, -134], [-150, -84], [-134, -30], [-104, -4]], land: [[-1640, -600, -700, 130], WEST, [-252, 348, -350, 550]] },
+  // city blocks: straight, corner, straight
+  { name: 'Şişli', sign: 'ŞİŞLİ', long: corners([[-1060, -150], [-1000, -150], [-1000, -30], [-890, -30], [-890, 80], [-750, 80], [-750, -40], [-640, -40], [-640, -150], [-560, -150]], 30), cut: corners([[-1060, -150], [-930, -150], [-930, -225], [-860, -225], [-860, -290], [-740, -290], [-740, -150], [-560, -150]], 20), via: [[-420, -150], [-395, -150], [-340, -150], [-250, -150], ...corners([[-240, -150], [-200, -150], [-200, -75], [-126, -75], [-126, 0], [-80, 0]], 24).slice(1, -1)], land: [[-1640, -600, -700, 200], WEST, [-252, 348, -350, 550]] },
 ];
 /* a route is a list of points every half metre */
 function trace(place, middle) {
@@ -24,7 +35,9 @@ function trace(place, middle) {
   pts.forEach((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(n, i + 1)]; p.yaw = atan2(b.y - a.y, b.x - a.x); });
   const at = (s, d = 0) => { const f = max(0, min(n - 1.001, s / step)), i = floor(f), a = pts[i], b = pts[i + 1], t = f - i, yaw = a.yaw + (b.yaw - a.yaw) * t; return { x: a.x + (b.x - a.x) * t - sin(yaw) * d, y: a.y + (b.y - a.y) * t + cos(yaw) * d, yaw }; };
   const find = (p, near) => { let best = 0, d = Infinity; const from = near === undefined ? 0 : max(0, floor(near / step) - 40), to = near === undefined ? n : min(n, floor(near / step) + 40); for (let i = from; i <= to; i++) { const e = hypot(pts[i].x - p.x, pts[i].y - p.y); if (e < d) { d = e; best = i; } } const q = pts[best], c = cos(q.yaw), k = sin(q.yaw), along = c * (p.x - q.x) + k * (p.y - q.y); return { s: best * step + max(-step, min(step, along)), d: -k * (p.x - q.x) + c * (p.y - q.y), yaw: q.yaw }; };
-  return { place, pts, step, half: roadHalf, length: n * step, at, find, sOf: x => { let k = 0; while (pts[k].x < x) k++; return k * step; }, wet: (x, y, edge = 0) => !place.land.some(l => x > l[0] + edge && x < l[1] - edge && y > l[2] + edge && y < l[3] - edge) };
+  // the speed a careful driver keeps through the bends of the next 20 m
+  const calm = s => { let k = 0; for (let e = s; e < s + 20; e += 5) k = max(k, abs(at(e + 5).yaw - at(e).yaw) / 5); return Math.sqrt(11 / max(k, 0.001)); };
+  return { place, pts, step, calm, half: roadHalf, length: n * step, at, find, sOf: x => { let k = 0; while (pts[k].x < x) k++; return k * step; }, wet: (x, y, edge = 0) => !place.land.some(l => x > l[0] + edge && x < l[1] - edge && y > l[2] + edge && y < l[3] - edge) };
 }
 /* how far from the middle of the main road to its edge */
 const roadHalf = s => { const x = s - 40; return x < 26 ? 10 : x < 42 ? 10 - (x - 26) / 16 * 4 : 6; };
@@ -47,7 +60,7 @@ const moved = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => geo.applyMatrix4(new T.M
 const box = (l, h, w, x, y, z, colour) => tint(moved(new T.BoxGeometry(l, h, w), x, y, z), colour);
 const tube = (r1, r2, h, x, y, z, colour, n = 20) => tint(moved(new T.CylinderGeometry(r1, r2, h, n), x, y, z), colour);
 
-export const put = (o, x, y, yaw = 0) => { o.position.x = x; o.position.z = -y; o.rotation.y = yaw; return o; };
+export const put = (o, x, y, yaw = 0) => { o.position.x = x; o.position.z = -y; o.rotation.set(0, yaw, 0); return o; };
 
 /* ---------- textures drawn here, so there are no picture files ---------- */
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -66,7 +79,7 @@ function fork(world, solid) {
     const map = canvas(512, 512 * 2.6 / w, (q, W, H) => { q.fillStyle = colour; q.fillRect(0, 0, W, H); q.strokeStyle = '#fff'; q.lineWidth = 10; q.strokeRect(12, 12, W - 24, H - 24); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = `${H * 0.4}px Anton`; q.fillText(big, W / 2, H * 0.5, W - 60); q.font = `${H * 0.24}px Anton`; q.fillText(small, W / 2, H * 0.83); });
     const m = new T.Mesh(new T.PlaneGeometry(w, 2.6), new T.MeshBasicMaterial({ map, toneMapped: false })); m.position.set(...up(d, 7.1)); m.rotation.y = p.yaw - PI / 2; m.translateZ(0.3); world.add(m);
   };
-  sign(3.2, 5.6, route.place.sign + '  ↑', 'wide and long', '#3d2f86'); sign(-3.2, 5.6, 'KESTİRME  ↗', 'short and narrow', '#c2186a');
+  sign(3.2, 5.6, route.place.sign + '  ↑', t('wide and long'), '#3d2f86'); sign(-3.2, 5.6, `${t('SHORT CUT')}  ↗`, t('short and narrow'), '#c2186a');
   for (const d of [7, -7]) solid.push(tube(0.16, 0.2, 8.6, ...up(d, 4.3), '#3a3846', 10)); solid.push(tint(moved(new T.BoxGeometry(0.25, 0.25, 14), ...up(0, 8.6), 0, p.yaw), '#3a3846'));
 }
 
@@ -74,7 +87,7 @@ function fork(world, solid) {
 export function finish(s) {
   const g = new T.Group(), p = main.at(s), chequer = canvas(256, 64, (q, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(x * 16, y * 16, 16, 16); } });
   g.add(flat(12, 3, new T.MeshLambertMaterial({ map: chequer, emissive: '#fff', emissiveMap: chequer, emissiveIntensity: 0.25 }), p.x, p.y, p.yaw - PI / 2, 0.05));
-  const map = canvas(1024, 170, (q, w, h) => { q.fillStyle = C.pink; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '130px Anton'; q.fillText('FINISH', w / 2, 134); for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) for (const e of [0, w - 228]) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(e + x * 57, y * 57, 57, 57); } });
+  const map = canvas(1024, 170, (q, w, h) => { q.fillStyle = C.pink; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.font = '130px Anton'; q.fillText(t('FINISH'), w / 2, 134); for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) for (const e of [0, w - 228]) { q.fillStyle = (x + y) % 2 ? '#f6f0ff' : '#160f33'; q.fillRect(e + x * 57, y * 57, 57, 57); } });
   const banner = new T.Mesh(new T.PlaneGeometry(13.4, 2.2), new T.MeshBasicMaterial({ map, toneMapped: false })); banner.position.set(p.x, 6.6, -p.y); banner.rotation.y = p.yaw - PI / 2; g.add(banner);
   for (const d of [6.8, -6.8]) { const q = main.at(s, d); g.add(new T.Mesh(tube(0.16, 0.2, 7.8, q.x, 3.9, -q.y, '#3a3846', 10), trimLike)); }
   return g;
@@ -106,11 +119,11 @@ export function city(scene) {
   world.low.add(flat(11, 170, ROAD, JUNCTION + 6, 0, 0, 0.13)); // the cross street
   for (let i = 0; i < 9; i++) world.add(flat(2.6, 0.6, paintMaterial, JUNCTION - 5, -5.2 + i * 1.3, 0, 0.14), flat(2.6, 0.6, paintMaterial, JUNCTION + 16, -5.2 + i * 1.3, 0, 0.14));
   world.add(words(route.place.sign, 9.5, 54 / route.place.sign.length, -14, 0, -PI / 2, 0.12));
-  for (const back of [75, 40]) { const p = main.at(main.from - back, -3.1); world.add(words('KESTİRME', 5, 9, p.x, p.y, p.yaw - PI / 2, 0.35)); } // the short cut
+  for (const back of [75, 40]) { const p = main.at(main.from - back, -3.1); world.add(words(t('SHORT CUT'), 5, 9, p.x, p.y, p.yaw - PI / 2, 0.35)); } // the short cut
   fork(world, solid);
 
   // a rail wherever the road runs beside water, and the people who fish there day and night
-  for (let s = 82; s < sJ; s += 4) for (const d of [9.6, -9.6]) { if (!shore(s + 2, Math.sign(d))) continue; const p = route.at(s + 2, d); solid.push(tint(moved(new T.BoxGeometry(4.1, 0.12, 0.12), p.x, 1.15, -p.y, 0, p.yaw), '#4a4856'), box(0.12, 1.1, 0.12, p.x, 0.6, -p.y, '#4a4856')); if (kind < 2 && rnd() < 0.62) { const i = Math.sign(d), z = -(p.y - i * 0.55), x = p.x + rnd() * 2; solid.push(tube(0.2, 0.28, 0.95, x, 0.85, z, C.cars[floor(rnd() * 5)], 8), tint(moved(new T.SphereGeometry(0.19, 8, 6), x, 1.52, z), '#d8c6da'), tint(moved(new T.CylinderGeometry(0.025, 0.025, 3.4, 4), x, 2.2, z - i * 1.5, -i * 1.05), '#d8cdf0')); } }
+  for (let s = 82; s < sJ; s += 4) for (const d of [9.6, -9.6]) { if (!shore(s + 2, Math.sign(d))) continue; const p = route.at(s + 2, d); solid.push(tint(moved(new T.BoxGeometry(4.1, 0.12, 0.12), p.x, 1.15, -p.y, 0, p.yaw), '#4a4856'), box(0.12, 1.1, 0.12, p.x, 0.6, -p.y, '#4a4856')); if (kind !== 2 && rnd() < 0.62) { const i = Math.sign(d), z = -(p.y - i * 0.55), x = p.x + rnd() * 2; solid.push(tube(0.2, 0.28, 0.95, x, 0.85, z, C.cars[floor(rnd() * 5)], 8), tint(moved(new T.SphereGeometry(0.19, 8, 6), x, 1.52, z), '#d8c6da'), tint(moved(new T.CylinderGeometry(0.025, 0.025, 3.4, 4), x, 2.2, z - i * 1.5, -i * 1.05), '#d8cdf0')); } }
   // lamps with a pool of light
   const pool = new T.MeshBasicMaterial({ map: softDot, color: '#ffb48a', transparent: true, opacity: 0.20, depthWrite: false, blending: T.AdditiveBlending }), pools = [];
   for (let s = 72, i = 0; s < sEnd - 6; s += 17, i++) { const side = i % 2 ? 1 : -1, x = route.at(s).x; if (abs(x - JUNCTION - 6) < 10) continue; const h = side * (main.half(s) + 0.7), p = route.at(s, h); if (forked(main, s) && on(cut, p, 0.6)) continue; const q = route.at(s, h - side * 2.2); pools.push(q); if (x > -8) continue; solid.push(tube(0.07, 0.11, 7, p.x, 3.5, -p.y, '#3a3846', 8)); const arm = moved(new T.BoxGeometry(0.1, 0.1, 2.4), 0, 0, 0, 0, p.yaw); solid.push(tint(arm.translate((p.x + q.x) / 2, 7, -(p.y + q.y) / 2), '#3a3846')); shine.push(tint(moved(new T.BoxGeometry(0.9, 0.12, 0.4), q.x, 6.9, -q.y, 0, p.yaw), '#ffe2bd')); }
@@ -132,7 +145,7 @@ export function city(scene) {
 
   // Galata Tower
   const tower = (x, z) => { solid.push(tube(5, 5.6, 26, x, 13, z, '#7566ad', 28), tube(5.7, 5.2, 1.4, x, 26.6, z, '#8f80c4', 28), tube(4.4, 4.4, 4, x, 29, z, '#6a5c9c', 28), tube(0.05, 4.9, 9.5, x, 35.6, z, '#3d3269', 28)); shine.push(tube(5.75, 5.75, 0.22, x, 27.4, z, '#ff6fb0', 28)); for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI; shine.push(tint(moved(new T.BoxGeometry(0.9, 1.9, 0.3), x + 4.4 * sin(a), 29, z + 4.4 * cos(a), 0, a), C.cream)); if (i % 2) for (const y of [8, 15, 21]) shine.push(tint(moved(new T.BoxGeometry(0.6, 1.5, 0.3), x + (5.5 - y * 0.02) * sin(a), y, z + (5.5 - y * 0.02) * cos(a), 0, a), '#ffc9e2')); } };
-  if (kind === 0) tower(-168, 176);
+  if (kind === 0) tower(-168, 176); if (kind === 3) tower(-190, 92);
   // the white ferries
   const ferry = (x, y, yaw) => { const add = (g, c, out = solid) => out.push(tint(moved(g, x, -1.4, -y, 0, yaw), c)); add(new T.BoxGeometry(30, 2.6, 7).translate(0, 1.3, 0), '#e8def8'); add(new T.BoxGeometry(36, 1.2, 5).translate(0, 2, 0), '#e8def8'); add(new T.BoxGeometry(25, 2.4, 6.4).translate(0, 3.9, 0), '#cfc3e6'); add(new T.BoxGeometry(16, 2.2, 5.4).translate(0, 6.2, 0), '#e8def8'); add(new T.CylinderGeometry(1, 1.2, 4, 12).translate(-1, 9, 0), '#c23a86'); for (let i = 0; i < 11; i++) add(new T.BoxGeometry(1.4, 0.9, 6.5).translate(-10.5 + i * 2.1, 4.1, 0), C.cream, shine); };
   // Dolmabahçe: the long palace on the water and its clock tower
@@ -142,12 +155,12 @@ export function city(scene) {
   // the mosque beside the bridge in Eminönü, seen across the water, and one on the far hill
   const mosque = (x, z, m) => { const add = (g, c) => solid.push(tint(moved(g.scale(m, m, m), x, 0, z), c)); const dome = (r, X, Y, Z) => new T.SphereGeometry(r, 24, 12, 0, 2 * PI, 0, PI / 2).translate(X, Y, Z); add(new T.BoxGeometry(26, 9, 22).translate(0, 4.5, 0), '#5d4f94'); add(new T.CylinderGeometry(8.4, 8.4, 3, 28).translate(0, 10.5, 0), '#6a5c9c'); add(dome(8.4, 0, 12, 0), '#8577b8'); for (const [X, Z] of [[9, 0], [-9, 0], [0, 8], [0, -8]]) add(dome(5, X, 9, Z), '#7566ad'); for (const X of [-16, 16]) { add(new T.CylinderGeometry(0.8, 1, 30, 12).translate(X, 15, 10), '#8f80c4'); add(new T.ConeGeometry(1.1, 5, 12).translate(X, 32.5, 10), '#463b72'); for (const Y of [19, 25]) { add(new T.CylinderGeometry(1.7, 1.2, 0.7, 12).translate(X, Y, 10), '#a79bd0'); shine.push(tint(moved(new T.CylinderGeometry(1.75, 1.75, 0.16, 12).translate(X, Y + 0.45, 10).scale(m, m, m), x, 0, z), C.cream)); } } for (let i = 0; i < 9; i++) shine.push(tint(moved(new T.BoxGeometry(1, 2.4, 0.3).translate(-10 + i * 2.5, 5, 11.1).scale(m, m, m), x, 0, z), C.cream)); };
   if (kind === 0) { mosque(-214, 262, 1.5); mosque(-196, 62, 1.25); } if (kind === 2) { mosque(-128, 92, 1.1); mosque(-150, -60, 1.2); }
-  const FATIH = [-735, -62]; mosque(FATIH[0], -FATIH[1], 1.45);
+  const FATIH = [[-735, -62], [-690, 30], [-560, 20], [-540, -230]].find(([x, y]) => [main, cut].every(r => abs(r.pts.reduce((d, p) => min(d, hypot(p.x - x, p.y - y)), 1e9)) > 45)); mosque(FATIH[0], -FATIH[1], 1.45);
   if (kind === 1) palace(); if (kind === 2) bridge();
-  for (const [x, y, yaw] of [[[-318, -222, 0.5], [-300, -40, -0.4]], [[-236, -262, 0.3], [-120, -205, 0.1]], [[-210, -150, 0.7], [-285, -30, 0.5]]][kind]) ferry(x, y, yaw);
+  for (const [x, y, yaw] of [[[-318, -222, 0.5], [-300, -40, -0.4]], [[-236, -262, 0.3], [-120, -205, 0.1]], [[-210, -150, 0.7], [-285, -30, 0.5]], [[-318, -222, 0.5], [-300, -30, -0.4]], [[-300, -215, -0.4], [-318, -45, 0.5]]][kind]) ferry(x, y, yaw);
   // the Bosphorus Bridge, far away, all lights
-  if (kind < 2) for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 - 1, x = -20 + t * 120, z = 330 - t * 40; shine.push(box(1.1, 0.8, 0.8, x, 18, z, '#ff5aa5')); if (abs(t) < 0.62) shine.push(box(1.1, 0.8, 0.8, x, 20 + 34 * (t / 0.62) ** 2, z, '#ff9cc9')); }
-  if (kind < 2) for (const t of [-0.62, 0.62]) shine.push(box(2.4, 56, 2.4, -20 + t * 120, 27, 330 - t * 40, '#8d5ad0'));
+  if (kind !== 2) for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 - 1, x = -20 + t * 120, z = 330 - t * 40; shine.push(box(1.1, 0.8, 0.8, x, 18, z, '#ff5aa5')); if (abs(t) < 0.62) shine.push(box(1.1, 0.8, 0.8, x, 20 + 34 * (t / 0.62) ** 2, z, '#ff9cc9')); }
+  if (kind !== 2) for (const t of [-0.62, 0.62]) shine.push(box(2.4, 56, 2.4, -20 + t * 120, 27, 330 - t * 40, '#8d5ad0'));
   // sky: a warm band of city light over the rooftops
   const dome = canvas(8, 256, (q, w, h) => { const g = q.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e0830'); g.addColorStop(0.36, '#1d1250'); g.addColorStop(0.47, '#4a2784'); g.addColorStop(0.5, '#7a3592'); g.addColorStop(1, '#2b1c66'); q.fillStyle = g; q.fillRect(0, 0, w, h); });
   const sky = new T.Mesh(new T.SphereGeometry(700, 24, 24), new T.MeshBasicMaterial({ map: dome, side: T.BackSide, fog: false, toneMapped: false, depthWrite: false })); sky.renderOrder = -1; world.sky = new T.Group(); world.sky.add(sky); world.add(world.sky);
@@ -155,7 +168,7 @@ export function city(scene) {
   // the hills on both shores: roofs and a few lit windows
   for (let i = 0; i < 230; i++) { const x = -1320 + rnd() * 900, y = -330 + rnd() * 520, h = 9 + rnd() * 16, w = 8 + rnd() * 6, off = q => hypot(q.x - x, q.y - y) < 25; if (wet(x, y, 8) || (abs(x - PLAZA.x) < 50 && abs(y - PLAZA.y) < 60) || hypot(x - FATIH[0], y - FATIH[1]) < 36 || main.pts.some(off) || cut.pts.some(off)) continue; solid.push(box(w, h, w, x, h / 2, -y, ['#3d3269', '#493c78', '#352b5e'][i % 3])); for (let k = 0; k < 6; k++) if (rnd() < 0.7) shine.push(box(1, 1.3, w + 0.2, x + (rnd() - 0.5) * (w - 2), 3 + rnd() * (h - 5), -y, k % 2 ? C.cream : '#ff9cc9')); }
   for (let i = 0; i < 150; i++) { const far = i % 3, x = -232 + rnd() * 190, z = 150 + (rnd() < 0.5 ? -1 : 1) * (34 + rnd() * 230), h = 9 + rnd() * 12 + far * 5; if (wet(x, -z, 8) || route.pts.some(p => hypot(p.x - x, -p.y - z) < 24) || (kind === 0 && (hypot(x + 168, z - 176) < 16 || hypot(x + 214, z - 262) < 38 || hypot(x + 196, z - 62) < 34)) || (kind === 2 && (hypot(x + 128, z - 92) < 30 || hypot(x + 150, z + 60) < 32)) || abs(x - JUNCTION) < 30) continue; const w = 8 + rnd() * 6; solid.push(box(w, h, w, x, h / 2, z, ['#3d3269', '#493c78', '#352b5e'][i % 3])); for (let k = 0; k < 5; k++) if (rnd() < 0.7) shine.push(box(0.2, 1.3, 1, x - w / 2 - 0.1, 3 + rnd() * (h - 5), z + (rnd() - 0.5) * (w - 2), k % 2 ? C.cream : '#ff9cc9')); }
-  // the square at the end: the Republic Monument and the old tram, the eagle, or the bull
+  // the square at the end: the Republic Monument and the old tram, the eagle, the bull, a cat or a clock
   solid.push(tube(8, 8.4, 0.5, 84, 0.25, 0, '#5d4f94', 36), tube(4.6, 5, 0.6, 84, 0.8, 0, '#6a5c9c', 28)); const bronze = (g, x, y, z, rx = 0, ry = 0, rz = 0, c = '#a79bd0') => solid.push(tint(moved(g, 84 + x, y, z, rx, ry, rz), c)), ball = (a, b, c) => new T.SphereGeometry(1, 16, 12).scale(a, b, c);
   if (kind === 0) {
     for (const z of [-2.1, 2.1]) solid.push(box(3, 8, 1.3, 84, 5, z, '#a79bd0')); solid.push(box(3, 2, 5.5, 84, 9.6, 0, '#b9aee0'), box(3.4, 0.5, 6, 84, 10.8, 0, '#d8cdf0'), tint(moved(new T.TorusGeometry(1.45, 0.35, 8, 20, PI), 82.6, 7.2, 0, 0, PI / 2), '#d8cdf0')); for (const [x, z, h] of [[81.6, 0, 1.9], [81.9, 0.9, 1.7], [81.9, -0.9, 1.7], [82.2, 1.5, 1.6], [82.2, -1.5, 1.6]]) solid.push(tube(0.18, 0.34, h, x, 1.1 + h / 2, z, '#463b72', 8), tint(moved(new T.SphereGeometry(0.2, 8, 6), x, 1.25 + h, z), '#463b72'));
@@ -163,6 +176,8 @@ export function city(scene) {
   } else solid.push(box(4, 3, 6.4, 84, 2.4, 0, '#6a5c9c'), box(4.5, 0.4, 6.9, 84, 4, 0, '#8f80c4'));
   if (kind === 1) { bronze(ball(0.9, 1.9, 1), 0, 6.4, 0); bronze(ball(0.62, 0.7, 0.6), -0.35, 8.6, 0, 0, 0, 0, '#e8def8'); bronze(new T.ConeGeometry(0.24, 0.8, 8), -1.15, 8.5, 0, 0, 0, PI / 2 + 0.3, '#ffe9bd'); for (const i of [1, -1]) { bronze(new T.BoxGeometry(0.35, 1.7, 3.4), 0.2, 7.9, i * 2.1, -i * 0.5); bronze(new T.BoxGeometry(0.3, 1.3, 2.6), 0.3, 9.4, i * 4.5, -i * 0.75, 0, 0, '#8577b8'); bronze(new T.BoxGeometry(0.4, 1, 0.4), 0, 4.7, i * 0.45, 0, 0, 0, '#ffe9bd'); } }
   if (kind === 2) { bronze(ball(1.1, 1.15, 2.4), 0, 6.5, 0.3); bronze(ball(1.05, 1.3, 1.1), 0, 7, -1.5); bronze(ball(0.62, 0.7, 0.9), -0.2, 6.5, -2.9, 0.5); for (const i of [1, -1]) { bronze(new T.ConeGeometry(0.16, 1.2, 8), i * 0.75 - 0.2, 7.3, -3.1, -0.3, 0, -i * 0.7, C.cream); for (const z of [-1.5, 1.7]) bronze(new T.CylinderGeometry(0.3, 0.2, 2, 8), i * 0.6, 5.1, z); } bronze(new T.CylinderGeometry(0.07, 0.07, 2, 6), 0, 6.6, 2.9, 0.5); }
+  if (kind === 3) { bronze(ball(1.25, 1.7, 1.15), 0.2, 5.8, 0); bronze(ball(0.95, 0.9, 1), -0.3, 8, 0); for (const i of [1, -1]) { bronze(new T.ConeGeometry(0.36, 0.8, 4), -0.2, 8.95, i * 0.55); bronze(ball(0.3, 0.9, 0.3), -0.85, 5, i * 0.45); shine.push(box(0.1, 0.2, 0.2, 82.8, 8.15, i * 0.36, C.cyan)); } bronze(ball(0.25, 0.25, 1.4), 1.2, 4.6, 0.8); }
+  if (kind === 4) { solid.push(box(2.2, 8, 2.2, 84, 8, 0, '#a79bd0'), box(2.8, 0.4, 2.8, 84, 12, 0, '#d8cdf0'), tint(moved(new T.ConeGeometry(1.9, 2.2, 4), 84, 13.3, 0, 0, PI / 4), '#6a5c9c')); for (const r of [0, PI / 2]) shine.push(tint(moved(new T.CylinderGeometry(0.85, 0.85, 2.36, 20).rotateX(PI / 2), 84, 10.4, 0, 0, r), C.cream)); }
   // cats own the pavement
   for (let i = 0; i < 16; i++) { const from = kind === 1 ? 110 : 200, s = from + rnd() * (sEnd - from - 10), p = route.at(s, (i % 2 ? 1 : -1) * 7.6), a = rnd() * 6, col = ['#e8def8', '#1a1235', '#a79bd0'][i % 3], g = [moved(new T.SphereGeometry(0.22, 10, 8).scale(1.25, 1.15, 0.9), 0, 0.3, 0), moved(new T.SphereGeometry(0.16, 10, 8), 0.2, 0.62, 0), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, 0.08), moved(new T.ConeGeometry(0.06, 0.14, 4), 0.2, 0.8, -0.08), moved(new T.CylinderGeometry(0.035, 0.035, 0.5, 5), -0.38, 0.4, 0, 0, 0, 0.6)]; for (const e of g) solid.push(tint(moved(e, p.x, 0.12, -p.y, 0, a), col)); }
 

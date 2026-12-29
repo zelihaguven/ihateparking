@@ -1,7 +1,8 @@
 # The game
 
-You drive to Taksim over the Galata Bridge, to Beşiktaş along the Bosphorus, or to Kadıköy over the
-Bosphorus Bridge, and then you have 75 seconds to park. Arrow keys, buttons or a joystick; Shift is turbo.
+You drive to Taksim over the Galata Bridge, to Beşiktaş along the Bosphorus, to Kadıköy over the
+Bosphorus Bridge, up and down the hairpins of Galata, or round the square corners of Şişli, and then you have 75 seconds to park. Arrow keys, buttons or a joystick; Shift is turbo,
+H is the horn (the car in front hurries up) and L flashes the lights (it moves over if the other lane is free).
 
 Slip past a car with less than about a metre to spare (*makas*) and you win turbo and a second more for parking.
 Every route has a short cut (*kestirme*): shorter, narrower, with cars parked half on the pavement. Some
@@ -21,10 +22,11 @@ python3 -m http.server --directory game 8000
 | `brain.js` | The mission's decisions: explore, inspect, park, recover, stop |
 | `worker.js` | Runs the three above off the main thread. It gets scans, never the list of bays |
 | `streets.js` | The parking streets, made from a seed |
-| `city.js` | The three routes and the picture: Istanbul, cars, lights |
+| `city.js` | The five routes and the picture: Istanbul, cars, lights |
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, cars and ground, made by the scripts in `tools/game_art` |
+| `lang.js` | Every text in English and Turkish. The game starts in the browser's language, a button on the start screen changes it |
 | `missions.js` | The short missions: road, street and rule of each one |
 | `race.js` | The race: rules and the three computer drivers |
 | `net.js` | Racing against other people, without a server of our own |
@@ -60,8 +62,8 @@ What differs from the Python missions:
 
 ## The race
 
-Four cars, first to the finish line, on any of the three roads. *Race* starts within seconds: whoever
-presses it at the same time is in the same race, and Abi, Teyze and Kurye take the empty seats.
+Four cars, first to the finish line, on any of the five roads. *Race* starts within seconds: whoever
+presses it at the same time is in the same race, and Big Bro, Auntie and Courier (Abi, Teyze and Kurye) take the empty seats.
 *Race a friend* shows a code of four letters: a friend opens the link or types the code. The last letter also
 says which road it is. The race waits until you are back from the app you sent the link with.
 
@@ -69,7 +71,7 @@ says which road it is. The race waits until you are back from the app you sent t
   (HiveMQ and EMQX), both at once. No accounts, no chat. The name you type only goes to a friend's
   race, never to strangers. Without them the race still runs,
   against the computer drivers.
-- Every player has their own traffic. When somebody else drives into one of your cars, it is thrown aside.
+- Every player has their own traffic. When somebody else drives into one of your cars, it is pushed aside.
 - One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.
 - The brokers are free test services without any promise. Many players would need a server of our own.
 
