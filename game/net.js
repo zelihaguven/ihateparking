@@ -4,7 +4,7 @@
 const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'], BASE = 'ihateparking/r1/', text = new TextEncoder(), plain = new TextDecoder();
 const { max, min, random, floor } = Math, now = () => performance.now(), LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const nameOf = s => typeof s === 'string' ? [...s.normalize('NFC').replace(/[^\p{L}\p{N} '.-]/gu, '').replace(/ +/g, ' ').trimStart()].slice(0, 12).join('') : ''; // a name from another player is checked like everything else
-export const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETTERS[b % LETTERS.length]).join(''), me = code(10), ME = me, roadOf = c => LETTERS.indexOf(c.at(-1)) % 3, clean = s => [...s.toUpperCase()].filter(c => LETTERS.includes(c)).join('').slice(0, 4), OK = /^[A-Z2-9]{4,10}$/;
+export const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETTERS[b % LETTERS.length]).join(''), me = code(10), ME = me, roadOf = c => LETTERS.indexOf(c.at(-1)) % 5, clean = s => [...s.toUpperCase()].filter(c => LETTERS.includes(c)).join('').slice(0, 4), OK = /^[A-Z2-9]{4,10}$/;
 
 /* ---------- as much of MQTT 3.1.1 as we need: connect, subscribe, publish without receipt ---------- */
 const field = s => { const b = typeof s === 'string' ? text.encode(s) : s; return [b.length >> 8, b.length & 255, ...b]; };
