@@ -75,7 +75,8 @@ const car = (dir, d, extra) => ({ dir, d, s: 100, v: 12, ...extra }), run = (c, 
 const hit = (dir, d, side) => { const c = car(dir, d); knock(c, side); return run(c, 6); };
 const wreck = car(0, 2.85, { parked: true, v: 0 }); knock(wreck, -1); run(wreck, 6, 3.6);
 const one = car(1, -1.65), free = moveOver(one, [one, car(1, -4.55, { s: 130 })]), moved = run(one, 6), two = car(1, -1.65), full = moveOver(two, [two, car(1, -4.55, { s: 104 })]);
-console.log(JSON.stringify({ hits: [hit(1, -4.55, -1), hit(1, -1.65, 1), hit(-1, 4.55, 1), hit(-1, 1.65, -1)], wreck: wreck.off, free, moved, full, stays: two.d }));
+const still = car(1, -1.65); settle(still, 0, 6); const pushed = car(1, -1.65, { way: 1 }); knock(pushed, 1);
+console.log(JSON.stringify({ noTime: Number.isNaN(still.off) || Number.isNaN(still.turn), way: pushed.way, hits: [hit(1, -4.55, -1), hit(1, -1.65, 1), hit(-1, 4.55, 1), hit(-1, 1.65, -1)], wreck: wreck.off, free, moved, full, stays: two.d }));
 """
 
 
@@ -83,6 +84,8 @@ def test_a_car_that_was_hit_stays_on_the_road_and_straightens_up():
     run = subprocess.run([NODE, "--input-type=module", "-e", CARS % (GAME / "race.js").as_uri()], capture_output=True, text=True, timeout=60)
     assert run.returncode == 0, run.stderr
     result = json.loads(run.stdout)
+    assert not result["noTime"]  # two frames can carry the same time
+    assert result["way"] == 0  # whoever touches it next picks a side again
     for hit, lane in zip(result["hits"], (-4.55, -1.65, 4.55, 1.65)):
         assert abs(hit["at"] - lane) < 0.05 and hit["out"] <= 5.01, hit
         assert hit["turn"] < 0.26 and abs(hit["end"]) < 0.01, hit

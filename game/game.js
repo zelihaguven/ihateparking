@@ -258,12 +258,15 @@ function weave(q) {
 /* touching another car: it gets a push, and the player slides round it. Nothing goes through anything and nobody gets stuck */
 function beside(q, c) {
   const f = route.find(q, here), at = c.d + (c.off || 0), same = c.dir > 0, ahead = cos(q.yaw) * (c.p.x - q.x) + sin(q.yaw) * (c.p.y - q.y) > 0;
-  if (!c.hurt) {
+  let way = c.hurt ? c.way : 0; if (!way) { // the first touch, also of a car that a rival has just hit: which side is free?
     const wide = route.half(f.s) - 1, fits = [1, -1].filter(i => abs(at + i * 2.15) <= wide), clear = fits.filter(i => !traffic.some(o => o !== c && abs(o.s - c.s) < 9 && abs(o.d + (o.off || 0) - at - i * 2.15) < 1.9)), near = l => l.sort((i, j) => abs(at + i * 2.15 - f.d) - abs(at + j * 2.15 - f.d))[0];
-    c.way = (abs(f.d - at) > 1.2 ? sign(f.d - at) : near(clear) ?? near(fits)) ?? (sign(f.d - at) || 1); const was = speed; lastHit = min(lastHit, clock + trip - 1.2); bump(c.parked ? 'car' : 'traffic', abs(speed) / 4); if (c.taxi || Math.random() < 0.4) Sound.horn({ far: 0, pan: c.way * 0.5, after: 0.35 });
-    Race.knock(c, -c.way); if (same && ahead) { c.v = max(c.v, min(was, c.v + 6)); c.halt = 0; } speed *= c.dir < 0 ? 0.25 : 0.5;
+    way = (abs(f.d - at) > 1.2 ? sign(f.d - at) : near(clear) ?? near(fits)) ?? (sign(f.d - at) || 1);
   }
-  c.hurt = max(c.hurt, 0.3); if (ahead) speed = min(speed, max(3, same ? c.v : 0)); const to = clamp(at + c.way * 2.15 - f.d, -0.25, 0.25); lane = at + c.way * 2.15; return { ...q, x: q.x - sin(f.yaw) * to, y: q.y + cos(f.yaw) * to };
+  if (!c.hurt) {
+    const was = speed; lastHit = min(lastHit, clock + trip - 1.2); bump(c.parked ? 'car' : 'traffic', abs(speed) / 4); if (c.taxi || Math.random() < 0.4) Sound.horn({ far: 0, pan: way * 0.5, after: 0.35 });
+    Race.knock(c, -way); if (same && ahead) { c.v = max(c.v, min(was, c.v + 6)); c.halt = 0; } speed *= c.dir < 0 ? 0.25 : 0.5;
+  }
+  c.way = way; c.hurt = max(c.hurt, 0.3); if (ahead) speed = min(speed, max(3, same ? c.v : 0)); const to = clamp(at + way * 2.15 - f.d, -0.25, 0.25); lane = at + way * 2.15; return { ...q, x: q.x - sin(f.yaw) * to, y: q.y + cos(f.yaw) * to };
 }
 /* ---------- horn and lights ---------- */
 let honked = -9, blinked = -9;

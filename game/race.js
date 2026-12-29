@@ -45,9 +45,10 @@ export function drive(r, dt, world, all, rush = 0) { // rush: metres behind (+) 
   for (const o of near) if (o.it && !r.sore && !o.it.hurt && abs(o.s - r.s) < 4.2 && abs(o.d - r.d) < 1.8) { const side = sign(o.d - r.d) || 1, out = abs(o.d - side * 2.15) > wide ? -side : side; r.sore = 1; r.v *= 0.45; r.lane = o.d - out * 2.15; r.lean = -out * 4.2; r.think = 0.6; knock(o.it, out); } // round it, not through it
 }
 /* a car that was hit is pushed a little to one side (1: left of the road) and stops. It stays in one piece and on the road */
-export function knock(c, side) { if (c.parked) side = sign(c.d); /* towards its wall, never into the street */ c.hurt = 1.2; c.slip = side * 2.4; c.twist = side * 0.05; c.near = 0; c.halt = 0.6; }
+export function knock(c, side) { if (c.parked) side = sign(c.d); /* towards its wall, never into the street */ c.hurt = 1.2; c.way = 0; c.slip = side * 2.4; c.twist = side * 0.05; c.near = 0; c.halt = 0.6; }
 /* where a car stands across the road: its lane, and off metres beside it after a push or during a change of lane. Called for every car at every step */
 export function settle(c, dt, half) {
+  if (!(dt > 0)) return; // two frames with the same time
   c.hurt = max(0, (c.hurt || 0) - dt); c.off ||= 0; c.slip = (c.slip || 0) * Math.exp(-5 * dt); c.twist = (c.twist || 0) * Math.exp(-4 * dt); let v = c.slip;
   if (!c.hurt && !c.parked) v -= sign(c.off) * min(abs(c.off) / dt, clamp(abs(c.off) * 1.6, 0.3, 2.2) * min(1, c.v / 4)); // back to the lane, as fast as wheels allow
   const edge = max(abs(c.d), half - 1), was = c.off; c.off = clamp(c.off + v * dt, -edge - c.d, edge - c.d); c.lean = (c.off - was) / dt; const to = clamp(Math.atan2(c.lean, max(6, abs(c.v || 0))), -0.2, 0.2) * (c.dir < 0 ? -1 : 1) + c.twist; c.turn = (c.turn || 0) + (to - (c.turn || 0)) * min(1, dt * 7);
