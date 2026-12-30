@@ -83,3 +83,4 @@ h2:focus{outline:none}body.end nav :not(#quit){display:none}body.end nav{z-index
 @media(max-height:520px){body.race.road:has(#shout.on) #gap{opacity:0}} /* no room for both */
 body.title.invited #friend,body.title.invited #race{display:none} /* the big button is the friend's race */
 @media(max-height:520px){body.result nav{flex-direction:column;align-items:flex-end}#result{left:var(--edge);translate:0 -50%;width:min(480px,calc(100vw - 190px))}} /* the buttons stand beside the panel */
+#mark{position:fixed;z-index:2;display:none;font:400 24px/1 Anton;-webkit-text-stroke:6px var(--night);paint-order:stroke fill;pointer-events:none;white-space:nowrap}body.race.road #mark.on{display:block}#mark[data-at=v]{bottom:calc(var(--foot) + 2px);translate:-50% 0}#mark[data-at='<']{left:10px}#mark[data-at='>']{right:10px} /* where the friend is when the picture does not show it */

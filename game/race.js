@@ -75,8 +75,9 @@ function reckon(n, now, { main, cut }) {
   const road = n.on === 'cut' ? cut : main, age = max(-200, now - n.at) / 1000, late = Math.exp(min(0, 1.2 - age) / 5), go = min(age, 1.2) + 5 * (1 - late), a = min(age, 0.4), slower = n.v > 0 ? max(n.pull, -n.v / 0.4) : 0; // nothing heard for a while: it goes on, slower and slower
   const s = min(road.length ?? 1e9, n.s + n.v * go + slower * a * (go - a / 2)), wide = max(road.half(s) - 1, abs(n.d)), d = clamp(n.d + n.side * min(age, 0.3), -wide, wide), q = road.at(s, d); return { on: n.on, s, d, v: age > 1.2 ? n.v * late : max(0, n.v + slower * a) || min(0, n.v), x: q.x, y: q.y, yaw: q.yaw + n.yaw };
 }
+const less = (a, b) => a * b <= 0 ? 0 : abs(a) < abs(b) ? a : b;
 export function hear(r, n, now, world) {
-  const o = r.news, gap = o ? (n.at - o.at) / 1000 : 0; if (o && gap <= 0) return; const same = o && o.on === n.on && gap > 0.02 && gap < 0.5; const pull = same ? (n.v - o.v) / gap : 0; n.pull = pull < -25 ? 0 : clamp(pull, -16, 11); /* a bump, not the brakes: that is over */ n.side = !same ? 0 : gap < 0.06 ? o.side : clamp((n.d - o.d) / gap, -0.3 * abs(n.v) - 0.5, 0.3 * abs(n.v) + 0.5); // cars do not slide sideways
+  const o = r.news, gap = o ? (n.at - o.at) / 1000 : 0; if (o && gap <= 0) return; const same = o && o.on === n.on && gap > 0.02 && gap < 0.5; const pull = same ? (n.v - o.v) / gap : 0; n.pull = pull < -25 ? 0 : clamp(pull, -16, 11); /* a bump, not the brakes: that is over */ n.side = !same ? 0 : gap < 0.06 ? o.side : less((n.d - o.d) / gap, n.v * Math.tan(clamp(n.yaw, -0.5, 0.5))); // it goes on sideways only if it points there: a push is over at once
  
   if (r.p) { const is = reckon(n, now, world), was = o ? reckon(o, now, world) : { ...r.p, x: r.p.x - (r.off?.x ?? 0), y: r.p.y - (r.off?.y ?? 0) }, x = (r.off?.x ?? 0) + was.x - is.x, y = (r.off?.y ?? 0) + was.y - is.y; r.off = Math.hypot(x, y) > 40 ? null : { x, y, yaw: wrap((r.off?.yaw ?? 0) + was.yaw - is.yaw) }; }
   r.news = n;
@@ -88,6 +89,6 @@ export function follow(r, now, world) {
 }
 export function pose(r, { main, cut }, dt = 0) {
   const q = (r.on === 'cut' ? cut : main).at(r.s, r.d), o = r.off, p = { x: q.x, y: q.y, yaw: q.yaw + (r.news ? r.yaw : lean(r)) }; if (!o) return p;
-  const k = Math.exp(-5 * dt), c = Math.cos(p.yaw), s = Math.sin(p.yaw), less = (e, pace) => e * max(k, 1 - (pace + max(0, abs(e) - 4) * 1.5) * dt / max(abs(e), 1e-6)), a = less(o.x * c + o.y * s, min(6, 1.5 + abs(r.v) * 0.6)), b = less(o.y * c - o.x * s, min(2.5, 1 + abs(r.v) * 0.2)); o.x = a * c - b * s; o.y = a * s + b * c; o.yaw *= k; // never faster than a car could do it, and never backwards while it drives on
+  const k = Math.exp(-5 * dt), c = Math.cos(p.yaw), s = Math.sin(p.yaw), melt = (e, pace) => e * max(k, 1 - (pace + max(0, abs(e) - 4) * 1.5) * dt / max(abs(e), 1e-6)), a = melt(o.x * c + o.y * s, min(6, 1.5 + abs(r.v) * 0.6)), b = melt(o.y * c - o.x * s, min(2.5, 1 + abs(r.v) * 0.2)); o.x = a * c - b * s; o.y = a * s + b * c; o.yaw *= k; // never faster than a car could do it, and never backwards while it drives on
   if (Math.hypot(o.x, o.y) < 0.01 && abs(o.yaw) < 0.002) r.off = null; return { x: p.x + o.x, y: p.y + o.y, yaw: p.yaw + o.yaw };
 }

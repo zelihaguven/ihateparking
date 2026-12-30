@@ -81,6 +81,8 @@ says which road it is. The race waits until you are back from the app you sent t
 - The traffic follows one timetable, the same on every screen.
 - A friend who loses the connection or looks at another app stays in the race: the car rolls to a stop and goes on when
   the friend is back. The clock keeps running, the same for everybody.
+  If the friend is still away when you cross the line, the result says that it is not final yet.
+- A friend behind you or outside the picture has a small arrow with the name on that side.
 - One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.
 - The brokers are free test services without any promise. Many players would need a server of our own.
 

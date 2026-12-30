@@ -41,9 +41,10 @@ export function connect(urls = globalThis.BROKERS ?? BROKERS) { // true when at 
  * The quickest trip counts: half of it is how old a message is when it arrives. */
 const clocks = new Map();
 function sentAt({ i, t, e }) { // when, on our own clock
-  const n = now(); if (typeof t !== 'number' || !Number.isFinite(t)) return n; let c = clocks.get(i); if (!c || n - c.at > 2000) { // new, or back after a pause: its clock may have slept
-    if (clocks.size > 40) clocks.clear(); clocks.set(i, c = { trip: Infinity, ahead: t - n }); } c.t = t; c.at = n;
-  const mine = e?.[ME], trip = Array.isArray(mine) ? n - mine[0] - mine[1] : NaN; c.trip *= 1.002; if (trip >= 0 && trip <= c.trip) { c.trip = trip; c.ahead = t + trip / 2 - n; } else if (c.trip === Infinity) c.ahead = max(c.ahead, t - n);
+  const n = now(); if (typeof t !== 'number' || !Number.isFinite(t)) return n; let c = clocks.get(i); if (!c) { if (clocks.size > 40) clocks.clear(); clocks.set(i, c = { trip: Infinity, ahead: t - n, since: n }); }
+  if (n - c.at > 2000) { c.trip = Infinity; c.since = n; } // back after a pause: its clock may have slept, so measure again. Until then the old answer holds, because the first messages may have waited in a queue
+  c.t = t; c.at = n;
+  const mine = e?.[ME], trip = Array.isArray(mine) ? n - mine[0] - mine[1] : NaN; c.trip *= 1.002; if (trip >= 0 && trip <= c.trip && (trip < 1000 || n - c.since > 3000)) { c.trip = trip; c.ahead = t + trip / 2 - n; } else if (c.trip === Infinity) c.ahead = max(c.ahead, t - n);
   return min(n, max(n - 3000, t - c.ahead));
 }
 const echo = () => { const e = {}; let any = 0; for (const [i, c] of clocks) if (now() - c.at < 2000 && any++ < 4) e[i] = [c.t, Math.round(now() - c.at)]; return any ? e : undefined; };
@@ -59,7 +60,7 @@ export function invitation(road) { let c; do c = code(4); while (roadOf(c) !== r
  * old: the room I made before I typed a friend's code. If the friend typed mine at the same time, one of us goes back: elsewhere(room).
  * own: I made this room, so I am never the one too many. back: I was in this race a moment ago, so I go straight in. */
 export function enter({ road, room, wait, seats, name = () => '', changed, state, gone = () => {}, old = null, own = false, back = false, elsewhere = () => {} }) {
-  const open = !room, lobby = `open${road}`, people = new Map(), names = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, again = null, asleep = 0, born = now(), offers = [], sent = 0, busy = 0; const owners = new Set(own ? [ME] : []);
+  const open = !room, lobby = `open${road}`, people = new Map(), names = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, again = null, asleep = 0, met = false, born = now(), offers = [], sent = 0, busy = 0; const owners = new Set(own ? [ME] : []);
   const left = () => startAt === null ? null : max(0, startAt - now()), host = () => [...people.keys(), ME].sort()[0] === ME, list = () => final ?? [ME, ...people.keys()].sort((a, b) => owners.has(b) - owners.has(a) || (a < b ? -1 : 1)).slice(0, seats);
   const move = to => { if (here) { say(here, { k: 'bye' }); leave(here); } people.clear(); here = to; born = now(); join(here); };
   hears = (topic, o, at) => {
@@ -67,15 +68,16 @@ export function enter({ road, room, wait, seats, name = () => '', changed, state
     if (topic === lobby && o.k === 'offer' && OK.test(o.r) && o.left > 2500 && o.left < 60000) { if (!here) offers.push(o); else if (open && !people.size && o.r < here && !final) { startAt = null; move(o.r); } return; }
     if (topic === old && topic !== here && o.k === 'here' && !people.size && startAt === null) { if (o.f !== here || old < here) elsewhere(old); return; }
     if (topic !== here) return;
+    met = true;
     if (o.k === 'bye') { people.delete(o.i); changed(); gone(o.i); return; }
     if (o.k === 'away') { asleep = now(); return; }
     if (o.k === 'here') asleep = 0;
-    if (o.k === 'here' && o.left === null && final && !open && left() === 0) again = o.i; // this race is over and a friend is already in the next one
+    if (o.k === 'here' && o.left === null && final && !open && left() === 0) { again = o.i; if (o.n) names.set(o.i, nameOf(o.n)); } // this race is over and a friend is already in the next one
     if (o.k === 'here' && !final && left() !== 0) {
       const fresh = !people.has(o.i); if (fresh && people.size >= 12) return; people.set(o.i, now()); if (!open) names.set(o.i, nameOf(o.n)); if (o.w === 1) owners.add(o.i); const lowest = [...people.keys(), ME].sort()[0], given = typeof o.left === 'number' && o.left >= 0 && o.left < 60000 ? o.left : null;
       if (given !== null && (startAt === null || lowest === o.i)) startAt = at + given; if (lowest === o.i && given !== null && given < 900 && Array.isArray(o.seats) && o.seats.every(x => OK.test(x))) final = o.seats.slice(0, seats); if (fresh) changed();
     }
-    if (o.k === 's') { if (!open && o.m) names.set(o.i, nameOf(o.m)); if (!open && startAt === null && typeof o.c === 'number' && o.c >= 0 && o.c < 600) { if (back) { people.set(o.i, now()); startAt = at - o.c * 1000; } else busy = now(); } state(o, at); }
+    if (o.k === 's') { if (!open && o.m) names.set(o.i, nameOf(o.m)); if (!open && startAt === null && typeof o.c === 'number' && o.c >= 0 && o.c < 600) { if (back) { people.set(o.i, now()); startAt = at - o.c * 1000; } else busy = now(); } else if (back && startAt !== null && typeof o.c === 'number' && o.c > 0 && o.c < 900) { const e = at - o.c * 1000 - startAt; startAt += Math.abs(e) < 3000 ? e * 0.15 : 0; } /* loaded the page again: the race clock gets better with every message */ state(o, at); }
   };
   if (open) { join(lobby); setTimeout(() => { if (closed || here) return; const best = offers.sort((a, b) => b.n - a.n)[0]; if (best) move(best.r); else { startAt = now() + wait * 1000; move(code()); } }, 900); } else { join(here); if (old) join(old); }
   let tick = 0; const clock = setInterval(() => {
@@ -87,5 +89,5 @@ export function enter({ road, room, wait, seats, name = () => '', changed, state
     if (host() && left() !== null && left() < 900) final ??= list(); if (!open && startAt === null && !people.size && tick++ % 4) return; say(here, { k: 'here', left: left(), seats: final ?? undefined, n: open ? undefined : name() || undefined, f: old ?? undefined, w: own ? 1 : undefined }); // strangers do not get my name
     if (open && host() && people.size + 1 < seats && left() > 2500 && now() - sent > 400) { sent = now(); say(lobby, { k: 'offer', r: here, left: left(), n: people.size + 1 }); }
   }, 250);
-  return { left, list, get began() { return startAt; }, get room() { return here; }, get full() { return full; }, get busy() { return now() - busy < 1500; }, get again() { return again; }, get asleep() { return asleep > 0 && now() - asleep < 60000; }, name: i => names.get(i) ?? '', hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); if (old) leave(old); closed = true; clearInterval(clock); hears = null; } };
+  return { left, list, get began() { return startAt; }, get room() { return here; }, get full() { return full; }, get busy() { return now() - busy < 1500; }, get again() { return again; }, get met() { return met; }, get asleep() { return asleep > 0 && now() - asleep < 60000; }, name: i => names.get(i) ?? '', hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); if (old) leave(old); closed = true; clearInterval(clock); hears = null; } };
 }
