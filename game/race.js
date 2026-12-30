@@ -15,7 +15,7 @@ export const racer = (seat, from, who) => ({ seat, on: 'main', ...slot(seat, fro
 
 /* how far along the race a place on either road is, measured on the main road */
 export const progress = (r, { main, cut }) => r.on === 'main' ? r.s : r.s < cut.from ? r.s : r.s > cut.to ? r.s - cut.to + main.to : main.from + (r.s - cut.from) / (cut.to - cut.from) * (main.to - main.from);
-export const order = (all, roads) => [...all].sort((a, b) => !!(a.gone && !a.done) - !!(b.gone && !b.done) || (a.done || 1e9) - (b.done || 1e9) || (a.done ? a.seat - b.seat : progress(b, roads) - progress(a, roads))); // a tie: the same order on every screen
+export const order = (all, roads) => [...all].sort((a, b) => !!(a.left && !a.done) - !!(b.left && !b.done) || (a.done || 1e9) - (b.done || 1e9) || (a.done ? 0 : Math.round(progress(b, roads) * 2) - Math.round(progress(a, roads) * 2)) || a.seat - b.seat); // a tie: the same order on every screen. Who has lost the connection keeps its place, who has left is last
 
 /* everything on this racer's road that it could run into: { s, d, v along the road, it } */
 function around(r, { traffic, parked }, all) {
@@ -70,14 +70,15 @@ function roads(r, { main, cut }) { // onto the short cut and off it again
  * What it told us is a little old. From how old it is follows where the car must be now; so it is drawn where it really is.
  * When the next word comes and says something else, the car does not jump: the difference (r.off) melts away. */
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lean = r => Math.atan2(r.lean, max(6, r.v)) * 0.9;
-export const news = r => [r.on === 'cut' ? 1 : 0, +r.s.toFixed(2), +r.d.toFixed(2), +r.v.toFixed(2), +(r.yaw ?? lean(r)).toFixed(3), +r.done.toFixed(2)];
+export const news = r => [r.on === 'cut' ? 1 : 0, +r.s.toFixed(2), +r.d.toFixed(2), +(r.v * Math.cos(r.yaw ?? 0)).toFixed(2), +(r.yaw ?? lean(r)).toFixed(3), +r.done.toFixed(2)];
 function reckon(n, now, { main, cut }) {
   const road = n.on === 'cut' ? cut : main, age = max(-200, now - n.at) / 1000, late = Math.exp(min(0, 1.2 - age) / 5), go = min(age, 1.2) + 5 * (1 - late), a = min(age, 0.4), slower = n.v > 0 ? max(n.pull, -n.v / 0.4) : 0; // nothing heard for a while: it goes on, slower and slower
   const s = min(road.length ?? 1e9, n.s + n.v * go + slower * a * (go - a / 2)), wide = max(road.half(s) - 1, abs(n.d)), d = clamp(n.d + n.side * min(age, 0.3), -wide, wide), q = road.at(s, d); return { on: n.on, s, d, v: age > 1.2 ? n.v * late : max(0, n.v + slower * a) || min(0, n.v), x: q.x, y: q.y, yaw: q.yaw + n.yaw };
 }
 export function hear(r, n, now, world) {
-  const o = r.news, gap = o ? (n.at - o.at) / 1000 : 0; if (o && gap <= 0) return; const same = o && o.on === n.on && gap > 0.02 && gap < 0.5; n.pull = same ? clamp((n.v - o.v) / gap, -16, 11) : 0; n.side = same ? clamp((n.d - o.d) / gap, -5, 5) : 0;
-  if (r.p) { const is = reckon(n, now, world), was = o ? reckon(o, now, world) : { ...r.p, x: r.p.x - (r.off?.x ?? 0), y: r.p.y - (r.off?.y ?? 0) }, x = (r.off?.x ?? 0) + was.x - is.x, y = (r.off?.y ?? 0) + was.y - is.y; r.off = Math.hypot(x, y) > 25 ? null : { x, y, yaw: wrap((r.off?.yaw ?? 0) + was.yaw - is.yaw) }; }
+  const o = r.news, gap = o ? (n.at - o.at) / 1000 : 0; if (o && gap <= 0) return; const same = o && o.on === n.on && gap > 0.02 && gap < 0.5; const pull = same ? (n.v - o.v) / gap : 0; n.pull = pull < -25 ? 0 : clamp(pull, -16, 11); /* a bump, not the brakes: that is over */ n.side = !same ? 0 : gap < 0.06 ? o.side : clamp((n.d - o.d) / gap, -0.3 * abs(n.v) - 0.5, 0.3 * abs(n.v) + 0.5); // cars do not slide sideways
+ 
+  if (r.p) { const is = reckon(n, now, world), was = o ? reckon(o, now, world) : { ...r.p, x: r.p.x - (r.off?.x ?? 0), y: r.p.y - (r.off?.y ?? 0) }, x = (r.off?.x ?? 0) + was.x - is.x, y = (r.off?.y ?? 0) + was.y - is.y; r.off = Math.hypot(x, y) > 40 ? null : { x, y, yaw: wrap((r.off?.yaw ?? 0) + was.yaw - is.yaw) }; }
   r.news = n;
 }
 export function follow(r, now, world) {
@@ -87,5 +88,6 @@ export function follow(r, now, world) {
 }
 export function pose(r, { main, cut }, dt = 0) {
   const q = (r.on === 'cut' ? cut : main).at(r.s, r.d), o = r.off, p = { x: q.x, y: q.y, yaw: q.yaw + (r.news ? r.yaw : lean(r)) }; if (!o) return p;
-  const k = Math.exp(-5 * dt); o.x *= k; o.y *= k; o.yaw *= k; if (Math.hypot(o.x, o.y) < 0.01 && abs(o.yaw) < 0.002) r.off = null; return { x: p.x + o.x, y: p.y + o.y, yaw: p.yaw + o.yaw };
+  const k = Math.exp(-5 * dt), c = Math.cos(p.yaw), s = Math.sin(p.yaw), less = (e, pace) => e * max(k, 1 - (pace + max(0, abs(e) - 4) * 1.5) * dt / max(abs(e), 1e-6)), a = less(o.x * c + o.y * s, min(6, 1.5 + abs(r.v) * 0.6)), b = less(o.y * c - o.x * s, min(2.5, 1 + abs(r.v) * 0.2)); o.x = a * c - b * s; o.y = a * s + b * c; o.yaw *= k; // never faster than a car could do it, and never backwards while it drives on
+  if (Math.hypot(o.x, o.y) < 0.01 && abs(o.yaw) < 0.002) r.off = null; return { x: p.x + o.x, y: p.y + o.y, yaw: p.yaw + o.yaw };
 }

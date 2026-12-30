@@ -82,3 +82,4 @@ h2:focus{outline:none}body.end nav :not(#quit){display:none}body.end nav{z-index
 #shout{z-index:4}
 @media(max-height:520px){body.race.road:has(#shout.on) #gap{opacity:0}} /* no room for both */
 body.title.invited #friend,body.title.invited #race{display:none} /* the big button is the friend's race */
+@media(max-height:520px){body.result nav{flex-direction:column;align-items:flex-end}#result{left:var(--edge);translate:0 -50%;width:min(480px,calc(100vw - 190px))}} /* the buttons stand beside the panel */

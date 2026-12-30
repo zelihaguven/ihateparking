@@ -10,7 +10,7 @@ export const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(
 const field = s => { const b = typeof s === 'string' ? text.encode(s) : s; return [b.length >> 8, b.length & 255, ...b]; };
 function packet(type, body) { const size = []; let n = body.length; do { size.push(n % 128 | (n > 127 ? 128 : 0)); n = floor(n / 128); } while (n); return new Uint8Array([type, ...size, ...body]); }
 function broker(url, heard, opened) {
-  let ws, alive = false, beat, wait, over = false, tries = 0, left, last = now(); const topics = new Set(), send = p => { if (alive) ws.send(p); }, sub = t => send(packet(0x82, [0, 1, ...field(t), 0]));
+  let ws, alive = false, beat, wait, over = false, tries = 0, left, last = now(), word = now(); const topics = new Set(), send = p => { if (alive) ws.send(p); }, sub = t => send(packet(0x82, [0, 1, ...field(t), 0]));
   const drop = () => { alive = false; clearInterval(beat); clearTimeout(wait); if (ws) { ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); ws = null; } };
   const lost = () => { drop(); if (!over) wait = setTimeout(() => { if (hears) open(); }, min(tries < 12 ? 1200 : 8000, 400 * 2 ** tries++)); }; // only while we are in a room
   setInterval(() => { if (!over && hears && ws && now() - last > 6000) lost(); }, 1500); // a dead line often looks open. We hear our own messages too, so silence means dead
@@ -21,13 +21,13 @@ function broker(url, heard, opened) {
       last = now();      const b = new Uint8Array(left.length + e.data.byteLength); b.set(left); b.set(new Uint8Array(e.data), left.length); let at = 0;
       for (;;) {
         let n = 0, k = at + 1, shift = 1; while (k < b.length && b[k] & 128) { n += (b[k++] & 127) * shift; shift *= 128; } if (k >= b.length) break; n += b[k++] * shift; if (n > 20000) return lost(); if (k + n > b.length) break;
-        if (b[at] >> 4 === 2 && b[k + 1] === 0) { alive = true; tries = 0; topics.forEach(sub); opened(); } else if (b[at] >> 4 === 3) { const t = b[k] << 8 | b[k + 1]; heard(plain.decode(b.subarray(k + 2, k + 2 + t)), plain.decode(b.subarray(k + 2 + t, k + n))); }
+        if (b[at] >> 4 === 2 && b[k + 1] === 0) { alive = true; tries = 0; topics.forEach(sub); opened(); } else if (b[at] >> 4 === 3) { word = now(); const t = b[k] << 8 | b[k + 1]; heard(plain.decode(b.subarray(k + 2, k + 2 + t)), plain.decode(b.subarray(k + 2 + t, k + n))); }
         at = k + n;
       }
       left = b.slice(at);
     };
   }
-  open(); return { open, join: t => { topics.add(t); sub(t); }, leave: t => { topics.delete(t); send(packet(0xa2, [0, 1, ...field(t)])); }, say: (t, m) => send(packet(0x30, [...field(t), ...text.encode(m)])), close: () => { over = true; drop(); }, get alive() { return alive; }, get last() { return last; } };
+  open(); return { open, join: t => { topics.add(t); sub(t); }, leave: t => { topics.delete(t); send(packet(0xa2, [0, 1, ...field(t)])); }, say: (t, m) => send(packet(0x30, [...field(t), ...text.encode(m)])), close: () => { over = true; drop(); }, get alive() { return alive; }, get word() { return word; } };
 }
 // a phone cuts the connection while you are in another app, often without telling the page
 let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = now(); else if (hears) lines?.forEach(l => { if (!l.alive || now() - away > 3000) l.open(); }); });
@@ -47,7 +47,7 @@ function sentAt({ i, t, e }) { // when, on our own clock
   return min(n, max(n - 3000, t - c.ahead));
 }
 const echo = () => { const e = {}; let any = 0; for (const [i, c] of clocks) if (now() - c.at < 2000 && any++ < 4) e[i] = [c.t, Math.round(now() - c.at)]; return any ? e : undefined; };
-export const silent = () => lines ? min(...lines.map(l => now() - l.last)) : 0; // ms since we heard anything at all
+export const silent = () => lines ? min(...lines.map(l => now() - l.word)) : 0; // ms since we heard anything at all
 const say = (topic, o) => { const m = JSON.stringify({ i: ME, q: ++count, t: Math.round(now()), e: echo(), ...o }); lines?.forEach(l => l.say(BASE + topic, m)); }, join = t => lines?.forEach(l => l.join(BASE + t)), leave = t => lines?.forEach(l => l.leave(BASE + t));
 
 // the code for a friend's room: four letters, the last one also says which road
@@ -59,7 +59,7 @@ export function invitation(road) { let c; do c = code(4); while (roadOf(c) !== r
  * old: the room I made before I typed a friend's code. If the friend typed mine at the same time, one of us goes back: elsewhere(room).
  * own: I made this room, so I am never the one too many. back: I was in this race a moment ago, so I go straight in. */
 export function enter({ road, room, wait, seats, name = () => '', changed, state, gone = () => {}, old = null, own = false, back = false, elsewhere = () => {} }) {
-  const open = !room, lobby = `open${road}`, people = new Map(), names = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, again = null, born = now(), offers = [], sent = 0, busy = 0; const owners = new Set(own ? [ME] : []);
+  const open = !room, lobby = `open${road}`, people = new Map(), names = new Map(); let here = room ?? null, startAt = null, final = null, closed = false, full = false, again = null, asleep = 0, born = now(), offers = [], sent = 0, busy = 0; const owners = new Set(own ? [ME] : []);
   const left = () => startAt === null ? null : max(0, startAt - now()), host = () => [...people.keys(), ME].sort()[0] === ME, list = () => final ?? [ME, ...people.keys()].sort((a, b) => owners.has(b) - owners.has(a) || (a < b ? -1 : 1)).slice(0, seats);
   const move = to => { if (here) { say(here, { k: 'bye' }); leave(here); } people.clear(); here = to; born = now(); join(here); };
   hears = (topic, o, at) => {
@@ -68,6 +68,8 @@ export function enter({ road, room, wait, seats, name = () => '', changed, state
     if (topic === old && topic !== here && o.k === 'here' && !people.size && startAt === null) { if (o.f !== here || old < here) elsewhere(old); return; }
     if (topic !== here) return;
     if (o.k === 'bye') { people.delete(o.i); changed(); gone(o.i); return; }
+    if (o.k === 'away') { asleep = now(); return; }
+    if (o.k === 'here') asleep = 0;
     if (o.k === 'here' && o.left === null && final && !open && left() === 0) again = o.i; // this race is over and a friend is already in the next one
     if (o.k === 'here' && !final && left() !== 0) {
       const fresh = !people.has(o.i); if (fresh && people.size >= 12) return; people.set(o.i, now()); if (!open) names.set(o.i, nameOf(o.n)); if (o.w === 1) owners.add(o.i); const lowest = [...people.keys(), ME].sort()[0], given = typeof o.left === 'number' && o.left >= 0 && o.left < 60000 ? o.left : null;
@@ -77,7 +79,7 @@ export function enter({ road, room, wait, seats, name = () => '', changed, state
   };
   if (open) { join(lobby); setTimeout(() => { if (closed || here) return; const best = offers.sort((a, b) => b.n - a.n)[0]; if (best) move(best.r); else { startAt = now() + wait * 1000; move(code()); } }, 900); } else { join(here); if (old) join(old); }
   let tick = 0; const clock = setInterval(() => {
-    if (closed || !here || final && left() === 0 || !open && startAt === null && document.hidden) return; // sending the link in another app: no start without me
+    if (closed || !here || final && left() === 0 || !open && startAt === null && document.hidden && (say(here, { k: 'away' }), true)) return; // sending the link in another app: no start without me
     for (const [i, t] of people) if (now() - t > 2500) { people.delete(i); changed(); }
     if (!list().includes(ME)) { full = !open; final = null; startAt = now() + wait * 1000; move(code()); } // one too many: a race of my own, which others can join
     if (startAt === null && people.size && now() - born > 900 && host()) startAt = now() + wait * 1000; // a friend is here
@@ -85,5 +87,5 @@ export function enter({ road, room, wait, seats, name = () => '', changed, state
     if (host() && left() !== null && left() < 900) final ??= list(); if (!open && startAt === null && !people.size && tick++ % 4) return; say(here, { k: 'here', left: left(), seats: final ?? undefined, n: open ? undefined : name() || undefined, f: old ?? undefined, w: own ? 1 : undefined }); // strangers do not get my name
     if (open && host() && people.size + 1 < seats && left() > 2500 && now() - sent > 400) { sent = now(); say(lobby, { k: 'offer', r: here, left: left(), n: people.size + 1 }); }
   }, 250);
-  return { left, list, get began() { return startAt; }, get room() { return here; }, get full() { return full; }, get busy() { return now() - busy < 1500; }, get again() { return again; }, name: i => names.get(i) ?? '', hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); if (old) leave(old); closed = true; clearInterval(clock); hears = null; } };
+  return { left, list, get began() { return startAt; }, get room() { return here; }, get full() { return full; }, get busy() { return now() - busy < 1500; }, get again() { return again; }, get asleep() { return asleep > 0 && now() - asleep < 60000; }, name: i => names.get(i) ?? '', hurry: () => { startAt = now() + 3200; }, tell: o => { if (!closed && here) say(here, { k: 's', ...o }); }, quit: () => { if (closed) return; if (here) { say(here, { k: 'bye' }); leave(here); } if (open) leave(lobby); if (old) leave(old); closed = true; clearInterval(clock); hears = null; } };
 }
