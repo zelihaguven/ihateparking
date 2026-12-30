@@ -123,3 +123,31 @@ def test_every_text_exists_in_both_languages():
     assert sorted(used - set(words["tr"])) == []
     assert [k for k in words["tr"] if TURKISH.search(k)] == []  # no Turkish in the English game
 
+
+
+FRIEND = """
+import * as Race from '%s';
+// a friend drives at 20 m/s with a gentle weave; its messages are 100 ms apart and arrive 60 to 240 ms late, sometimes 800 ms
+const at = (s, d) => ({ x: s, y: d, yaw: 0 }), road = { from: 300, to: 600, half: () => 6, at }, world = { main: road, cut: road, traffic: [], parked: [], finish: 1000 };
+let seed = 5; const random = () => (seed = seed * 16807 %% 2147483647) / 2147483647, truth = t => ({ s: 50 + 0.02 * t, d: -3 + Math.sin(t / 1500), v: 20 });
+const mail = []; let free = 0; for (let t = 0; t < 20000; t += 100) { free = Math.max(free, t + 60 + random() * 180 + (t %% 5000 === 0 ? 800 : 0)); mail.push({ at: t, comes: free }); }
+const r = Race.racer(0, 30, {}); let worst = 0, sum = 0, n = 0, jump = 0, last = null, speed = null;
+for (let now = 0; now < 20000; now += 16) {
+  while (mail.length && mail[0].comes <= now) { const { at } = mail.shift(); Race.hear(r, { on: 'main', ...truth(at), yaw: 0, done: 0, at }, now, world); }
+  if (!r.news) continue; Race.follow(r, now, world); r.p = Race.pose(r, world, 0.016); const q = truth(now), off = Math.hypot(r.p.x - q.s, r.p.y - q.d);
+  if (now > 1000) { worst = Math.max(worst, off); sum += off; n++; const v = (r.p.x - last.x) / 0.016; if (speed !== null) jump = Math.max(jump, Math.abs(v - speed)); speed = v; } last = r.p;
+}
+Race.follow(r, 40000, world); const stopped = r.s; Race.follow(r, 60000, world); // nothing heard any more: it stands
+const cars = (now, t) => Race.dueCars(-1.65, t, now, now + 240, 60), a = cars(200, 12), b = cars(260, 12), grid = Race.dueCars(-1.65, 0, 0, 400, 60);
+console.log(JSON.stringify({ worst, mean: sum / n, jump, rolls: stopped - truth(19900).s, stands: Math.abs(r.s - stopped), same: a.filter(c => c.s > 260).every(c => b.some(x => x.k === c.k && x.s === c.s)), count: a.length, clear: grid.every(c => c.s < 25 || c.s > 135) }));
+"""
+
+
+def test_a_friend_is_drawn_where_it_really_is():
+    run = subprocess.run([NODE, "--input-type=module", "-e", FRIEND % (GAME / "race.js").as_uri()], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    result = json.loads(run.stdout)
+    assert result["mean"] < 0.2 and result["worst"] < 1.5, result  # metres
+    assert result["jump"] < 3, result  # metres a second from one picture to the next
+    assert result["rolls"] < 130 and result["stands"] < 5, result
+    assert result["same"] and result["clear"] and result["count"] >= 4, result  # everybody meets the same traffic, nobody on the grid

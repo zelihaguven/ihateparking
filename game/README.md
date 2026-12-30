@@ -74,11 +74,13 @@ presses it at the same time is in the same race, and Big Bro, Auntie and Courier
 *Race a friend* shows a code of four letters: a friend opens the link or types the code. The last letter also
 says which road it is. The race waits until you are back from the app you sent the link with.
 
-- Players tell each other where their car is ten times a second through two public MQTT brokers
-  (HiveMQ and EMQX), both at once. No accounts, no chat. The name you type only goes to a friend's
-  race, never to strangers. Without them the race still runs,
-  against the computer drivers.
-- Every player has their own traffic. When somebody else drives into one of your cars, it is pushed aside.
+- Players tell each other where their car is ten times a second through three public MQTT brokers
+  (HiveMQ, EMQX and Eclipse), all at once. Every message carries its time, so a car is drawn where it is now, not
+  where it was when the message left. No accounts, no chat. The name you type only goes to a friend's race, never to
+  strangers. Without the brokers the race still runs, against the computer drivers.
+- The traffic follows one timetable, the same on every screen.
+- A friend who loses the connection or looks at another app stays in the race: the car rolls to a stop and goes on when
+  the friend is back. The clock keeps running, the same for everybody.
 - One player's browser drives the computer cars for everybody. If that player leaves, the next one takes over.
 - The brokers are free test services without any promise. Many players would need a server of our own.
 
