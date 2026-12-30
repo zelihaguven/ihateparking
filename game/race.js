@@ -72,8 +72,8 @@ function roads(r, { main, cut }) { // onto the short cut and off it again
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lean = r => Math.atan2(r.lean, max(6, r.v)) * 0.9;
 export const news = r => [r.on === 'cut' ? 1 : 0, +r.s.toFixed(2), +r.d.toFixed(2), +(r.v * Math.cos(r.yaw ?? 0)).toFixed(2), +(r.yaw ?? lean(r)).toFixed(3), +r.done.toFixed(2)];
 function reckon(n, now, { main, cut }) {
-  const road = n.on === 'cut' ? cut : main, age = max(-200, now - n.at) / 1000, late = Math.exp(min(0, 1.2 - age) / 5), go = min(age, 1.2) + 5 * (1 - late), a = min(age, 0.4), slower = n.v > 0 ? max(n.pull, -n.v / 0.4) : 0; // nothing heard for a while: it goes on, slower and slower
-  const s = min(road.length ?? 1e9, n.s + n.v * go + slower * a * (go - a / 2)), wide = max(road.half(s) - 1, abs(n.d)), d = clamp(n.d + n.side * min(age, 0.3), -wide, wide), q = road.at(s, d); return { on: n.on, s, d, v: age > 1.2 ? n.v * late : max(0, n.v + slower * a) || min(0, n.v), x: q.x, y: q.y, yaw: q.yaw + n.yaw };
+  const road = n.on === 'cut' ? cut : main, age = max(-200, now - n.at) / 1000, hold = n.done ? 0.3 : 1.2, roll = n.done ? 0.8 : 5, late = Math.exp(min(0, hold - age) / roll), go = min(age, hold) + roll * (1 - late), a = min(age, 0.4), slower = n.v > 0 ? max(n.pull, -n.v / 0.4) : 0; // nothing heard for a while: it goes on, slower and slower; behind the finish it stops soon
+  const s = min(road.length ?? 1e9, n.s + n.v * go + slower * a * (go - a / 2)), wide = max(road.half(s) - 1, abs(n.d)), d = clamp(n.d + n.side * min(age, 0.3), -wide, wide), q = road.at(s, d); return { on: n.on, s, d, v: age > hold ? n.v * late : max(0, n.v + slower * a) || min(0, n.v), x: q.x, y: q.y, yaw: q.yaw + n.yaw };
 }
 const less = (a, b) => a * b <= 0 ? 0 : abs(a) < abs(b) ? a : b;
 export function hear(r, n, now, world) {
