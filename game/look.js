@@ -5,7 +5,7 @@ import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 const { PI, floor, min, max } = Math;
 /* houses: the kinds each of the five places has. marks: its big buildings. things: what stands on the pavement. */
 export const HOUSES = [['levanten', 'neoklasik', 'sari', 'tas', 'cumba'], ['apartman', 'ahsap', 'beton', 'sari'], ['apartman', 'beton', 'cumba', 'levanten', 'ahsap'], ['tugla', 'tas', 'cumba', 'neoklasik'], ['cam', 'beton', 'cam', 'apartman', 'neoklasik']], CARS = ['hatch', 'sedan', 'van'];
-const MARKS = [['cami', 'kule', 'vapur', 'tram'], ['cami', 'saray', 'saat', 'vapur'], ['cami', 'vapur'], ['kule', 'cami', 'vapur'], ['cami', 'saat', 'vapur']], THINGS = ['agac', 'masa', 'simit', 'durak', 'motor', 'cop', 'isik', 'metro', 'olta', 'tezgah', 'pisi', 'anit', 'kartal', 'boga', 'kedi'];
+const MARKS = [['cami', 'kule', 'vapur', 'tram'], ['cami', 'saray', 'saat', 'vapur'], ['cami', 'vapur'], ['kule', 'cami', 'vapur'], ['cami', 'saat', 'vapur']], THINGS = ['agac', 'masa', 'simit', 'durak', 'motor', 'cop', 'isik', 'metro', 'olta', 'tezgah', 'pisi', 'anit', 'kartal', 'boga', 'kedi', 'fistik', 'mese', 'servi', 'cali'], LEAFY = { agac: 3.9, fistik: 7.6, mese: 4.6, servi: 0.6 };
 const houses = {}, marks = {}, things = {}, models = {}, tiles = {};
 
 /* ---------- loading ---------- */
@@ -15,7 +15,7 @@ export async function load(k, progress = () => {}) {
   const loader = new GLTFLoader(), jobs = []; let done = 0; const add = p => jobs.push(p.then(() => progress(++done / jobs.length)));
   const house = n => Promise.all([loader.loadAsync(`art/${n}.glb`), picture(n, true)]).then(([g, map]) => { const m = g.scene.getObjectByProperty('isMesh', true); map.flipY = false; houses[n] = { near: m.geometry, far: coarse(m.geometry, 0.09), plain: coarse(m.geometry, 0.6), material: new T.MeshBasicMaterial({ map, toneMapped: false }) }; m.geometry.computeBoundingBox(); houses[n].high = m.geometry.boundingBox.max.y; });
   const mark = n => Promise.all([loader.loadAsync(`art/${n}.glb`), picture(n, true)]).then(([g, map]) => { map.flipY = false; marks[n] = { geometry: g.scene.getObjectByProperty('isMesh', true).geometry, material: hazy(new T.MeshBasicMaterial({ map, toneMapped: false }), 0.45) }; });
-  const thing = n => loader.loadAsync(`art/${n}.glb`).then(g => { const near = g.scene.getObjectByProperty('isMesh', true).geometry; things[n] = { near, far: n === 'agac' ? thinner(near) : coarse(near, 0.012), material: painted, reach: 130 }; things[n].plain = things[n].far; });
+  const thing = n => loader.loadAsync(`art/${n}.glb`).then(g => { const near = g.scene.getObjectByProperty('isMesh', true).geometry; things[n] = { near, far: LEAFY[n] ? thinner(near, LEAFY[n], 4, 2.3) : coarse(near, 0.012), material: painted, crown: n in LEAFY, reach: n in LEAFY ? 210 : n === 'cali' ? 70 : 130 }; things[n].plain = LEAFY[n] ? thinner(near, LEAFY[n], 14, 4) : things[n].far; });
   for (const n of new Set(HOUSES[k])) add(house(n)); for (const n of MARKS[k]) add(mark(n)); for (const n of THINGS) add(thing(n));
   for (const n of CARS) for (const far of ['', '_far']) add(loader.loadAsync(`art/${n}${far}.glb`).then(g => { const parts = {}; g.scene.traverse(o => { if (o.isMesh) parts[o.material.name] = o.geometry; }); models[n + far] = parts; }));
   for (const n of ['asphalt', 'pavement', 'cobble']) add(Promise.all([picture(n, true), picture(n + '_n'), picture(n + '_r')]).then(([map, normalMap, roughnessMap]) => { tiles[n] = { map, normalMap, roughnessMap }; }));
@@ -29,10 +29,10 @@ function coarse(g, area) {
   const f = new T.BufferGeometry(); for (const n of ['position', 'uv', 'color']) if (g.attributes[n]) f.setAttribute(n, g.attributes[n]); f.setIndex(keep); return f;
 }
 
-/* a tree with half of its leaves, each one bigger. Leaves are pairs of small triangles, everything else is bark */
-function thinner(g) {
+/* a tree with one leaf in so many, each one bigger. Leaves are pairs of small triangles, everything else is bark */
+function thinner(g, crown, one, bigger) {
   const h = g.toNonIndexed(), p = h.attributes.position, c = h.attributes.color, at = [], col = [], a = new T.Vector3(), b = new T.Vector3(), d = new T.Vector3(), m = new T.Vector3();
-  for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); const leaf = a.y > 3.9; if (leaf && i / 3 % 4 > 0) continue; m.copy(a).add(b).add(d).divideScalar(3); for (const [k, v] of [a, b, d].entries()) { if (leaf) v.sub(m).multiplyScalar(2.3).add(m); at.push(v.x, v.y, v.z); col.push(c.getX(i + k), c.getY(i + k), c.getZ(i + k)); } }
+  for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2); const leaf = a.y > crown && m.copy(b).sub(a).cross(d.clone().sub(a)).length() < 0.2; if (leaf && i / 3 % one > 0) continue; m.copy(a).add(b).add(d).divideScalar(3); for (const [k, v] of [a, b, d].entries()) { if (leaf) v.sub(m).multiplyScalar(bigger).add(m); at.push(v.x, v.y, v.z); col.push(c.getX(i + k), c.getY(i + k), c.getZ(i + k)); } }
   const f = new T.BufferGeometry(); f.setAttribute('position', new T.Float32BufferAttribute(at, 3)); f.setAttribute('color', new T.Float32BufferAttribute(col, 3)); return f;
 }
 
@@ -65,7 +65,7 @@ export function car(colour, { mine = false, taxi = false, lit = false, kind = nu
 /* many parked cars at once. spots: { x, y, yaw, colour } */
 export function carPark(spots) {
   const g = new T.Group(), white = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.3 }), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
-  CARS.forEach((kind, k) => { const mine = spots.filter((_, i) => (i * 7 + (i >> 2)) % 5 % 3 === k); pieces(kind, { far: true }).forEach((geometry, j) => { if (!geometry) return; const m = new T.InstancedMesh(geometry, j ? trim : white, mine.length); mine.forEach((s, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(s.x, 0, -s.y), Q.setFromAxisAngle(up, s.yaw), one)); if (!j) m.setColorAt(i, new T.Color(s.colour)); }); m.castShadow = !j; g.add(m); }); });
+  CARS.forEach((kind, k) => { const mine = spots.filter((_, i) => (i * 7 + (i >> 2)) % 5 % 3 === k); pieces(kind, { far: true }).forEach((geometry, j) => { if (!geometry) return; const m = new T.InstancedMesh(geometry, j ? trim : white, mine.length); mine.forEach((s, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(s.x, s.h ?? 0, -s.y), Q.setFromAxisAngle(up, s.yaw), one)); if (!j) m.setColorAt(i, new T.Color(s.colour)); }); m.castShadow = !j; g.add(m); }); });
   return g;
 }
 export const isShared = g => [...cache.values()].some(p => p.includes(g)) || [...Object.values(houses), ...Object.values(things)].some(h => h.near === g || h.far === g || h.plain === g) || Object.values(marks).some(m => m.geometry === g);
@@ -83,7 +83,7 @@ function signs(blocks, place) {
     board.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((uv.x + cell.x) / 2.0, (uv.y + 7.0 - cell.y) / 8.0);'); };
   }
   const g = new T.PlaneGeometry(4.4, 1.1), cell = new Float32Array(blocks.length * 2), m = new T.InstancedMesh(g, board, blocks.length), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
-  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0), out = 4.5 + 0.27, x = b.x + Math.sin(yaw) * out + Math.cos(yaw) * 0.975, y = b.y - Math.cos(yaw) * out + Math.sin(yaw) * 0.975; cell[i * 2] = n % 2; cell[i * 2 + 1] = floor(n / 2); m.setMatrixAt(i, M.compose(new T.Vector3(x, 3.28, -y), Q.setFromAxisAngle(up, yaw), one)); });
+  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0), out = 4.5 + 0.27, x = b.x + Math.sin(yaw) * out + Math.cos(yaw) * 0.975, y = b.y - Math.cos(yaw) * out + Math.sin(yaw) * 0.975; cell[i * 2] = n % 2; cell[i * 2 + 1] = floor(n / 2); m.setMatrixAt(i, M.compose(new T.Vector3(x, 3.28 + b.h, -y), Q.setFromAxisAngle(up, yaw), one)); });
   g.setAttribute('cell', new T.InstancedBufferAttribute(cell, 2)); m.frustumCulled = false; return m;
 }
 
@@ -96,7 +96,7 @@ function blades(blocks, place) {
     blade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((uv.x + cell.x) / 4.0, (uv.y + 3.0 - cell.y) / 4.0);'); };
   }
   const g = new T.PlaneGeometry(0.98, 1.1), cell = new Float32Array(blocks.length * 4), m = new T.InstancedMesh(g, blade, blocks.length * 2), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
-  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0); for (const k of [0, 1]) { const right = k ? 4.295 : 4.125, x = b.x + Math.cos(yaw) * right + Math.sin(yaw) * 5.125, y = b.y + Math.sin(yaw) * right - Math.cos(yaw) * 5.125; cell.set([n % 4, floor(n / 4)], (i * 2 + k) * 2); m.setMatrixAt(i * 2 + k, M.compose(new T.Vector3(x, 5.15, -y), Q.setFromAxisAngle(up, yaw + (k ? PI / 2 : -PI / 2)), one)); } });
+  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0); for (const k of [0, 1]) { const right = k ? 4.295 : 4.125, x = b.x + Math.cos(yaw) * right + Math.sin(yaw) * 5.125, y = b.y + Math.sin(yaw) * right - Math.cos(yaw) * 5.125; cell.set([n % 4, floor(n / 4)], (i * 2 + k) * 2); m.setMatrixAt(i * 2 + k, M.compose(new T.Vector3(x, 5.15 + b.h, -y), Q.setFromAxisAngle(up, yaw + (k ? PI / 2 : -PI / 2)), one)); } });
   g.setAttribute('cell', new T.InstancedBufferAttribute(cell, 2)); m.frustumCulled = false; return m;
 }
 
@@ -104,16 +104,16 @@ function blades(blocks, place) {
 /* place: which of the five. small: things on the pavement { name, x, y, yaw, size, colour } */
 export function terrace(blocks, place, small = []) {
   const g = new T.Group(), groups = new Map(), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), set = HOUSES[place].filter(n => houses[n]), kinds = set.length ? set : Object.keys(houses); g.whole = set.length === HOUSES[place].length && MARKS[place].every(n => marks[n]);
-  const into = (shapes, n, x, y, yaw, size, colour) => { const key = [floor(x / 70), floor(y / 70), n].join(); if (!groups.has(key)) groups.set(key, { shape: shapes[n], list: [] }); groups.get(key).list.push({ x, y, yaw, size, colour }); };
-  blocks.forEach((b, i) => { const yaw = b.yaw + (b.side < 0 ? PI : 0), v = 0.82 + (i * 37 % 11) / 11 * 0.3; into(houses, kinds[(i * 3 + (i >> 2)) % kinds.length], b.x + Math.sin(yaw) * 4.5, b.y - Math.cos(yaw) * 4.5, yaw, 1, new T.Color(v * (1 + (i % 3 - 1) * 0.05), v, v * (1 + (i % 4 - 1.5) * 0.04))); });
-  for (const o of small) if (things[o.name]) into(things, o.name, o.x, o.y, o.yaw, o.size ?? 1, new T.Color(o.colour ?? '#fff'));
+  const into = (shapes, n, x, y, yaw, size, colour, h = 0) => { const cell = LEAFY[n] ? 40 : 70, key = [floor(x / cell), floor(y / cell), n].join(); if (!groups.has(key)) groups.set(key, { shape: shapes[n], list: [] }); groups.get(key).list.push({ x, y, h, yaw, size, colour }); };
+  blocks.forEach((b, i) => { const yaw = b.yaw + (b.side < 0 ? PI : 0), v = 0.82 + (i * 37 % 11) / 11 * 0.3; into(houses, kinds[(i * 3 + (i >> 2)) % kinds.length], b.x + Math.sin(yaw) * 4.5, b.y - Math.cos(yaw) * 4.5, yaw, 1, new T.Color(v * (1 + (i % 3 - 1) * 0.05), v, v * (1 + (i % 4 - 1.5) * 0.04)), b.h); });
+  for (const o of small) if (things[o.name]) into(things, o.name, o.x, o.y, o.yaw, o.size ?? 1, new T.Color(o.colour ?? '#fff'), o.h);
   for (const { shape, list } of groups.values()) {
-    const m = new T.InstancedMesh(shape.near, shape.material, list.length); list.forEach((o, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(o.x, 0, -o.y), Q.setFromAxisAngle(up, o.yaw), new T.Vector3(o.size, o.size, o.size))); m.setColorAt(i, o.colour); });
+    const m = new T.InstancedMesh(shape.near, shape.material, list.length); list.forEach((o, i) => { m.setMatrixAt(i, M.compose(new T.Vector3(o.x, o.h, -o.y), Q.setFromAxisAngle(up, o.yaw), new T.Vector3(o.size, o.size, o.size))); m.setColorAt(i, o.colour); });
     m.computeBoundingSphere(); g.add(m); m.userData.house = shape;
   }
   for (const [n, h] of Object.entries(houses)) if (!kinds.includes(n)) h.material.map.dispose(); // the graphics card forgets the houses of other places
   g.add(signs(blocks, place), blades(blocks, place));
-  g.update = (p, sight) => { for (const m of g.children) { const h = m.userData.house; if (!h) continue; const s = m.boundingSphere, d = Math.hypot(s.center.x - p.x, s.center.z - p.z) - s.radius; m.visible = d < min(sight, h.reach ?? sight); m.geometry = d < 30 ? h.near : d < 90 ? h.far : h.plain; } };
+  g.update = (p, sight) => { for (const m of g.children) { const h = m.userData.house; if (!h) continue; const s = m.boundingSphere, d = Math.hypot(s.center.x - p.x, s.center.z - p.z) - s.radius; m.visible = d < min(sight, h.reach ?? sight); m.geometry = d < (h.crown ? 8 : 30) ? h.near : d < (h.crown ? 50 : 90) ? h.far : h.plain; } };
   return g;
 }
 
@@ -144,10 +144,11 @@ export function ground(kind, colour = '#ffffff', shine = 1) {
   grounds.set(key, m); return m;
 }
 const under = new T.PerspectiveCamera(), target = new T.WebGLRenderTarget(512, 256, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, type: T.HalfFloatType }), v = new T.Vector3(), w = new T.Vector3();
-export function reflect(gl, scene, eye, hide, on = true) {
+/* at: a point of the road, face: which way its surface looks there. The picture is taken from the other side of that plane */
+export function reflect(gl, scene, eye, hide, on, at, face) {
   shared.mirrorOn.value = on ? 1 : 0; shared.mirror.value = target.texture; if (!on) return;
   const width = min(720, max(200, floor(gl.domElement.width * 0.4))), height = floor(width / eye.aspect); if (target.width !== width || target.height !== height) target.setSize(width, height);
-  eye.updateMatrixWorld(); eye.getWorldPosition(v); eye.getWorldDirection(w).add(v); under.position.set(v.x, -v.y, v.z); under.up.set(0, -1, 0); under.lookAt(w.x, -w.y, w.z); under.projectionMatrix.copy(eye.projectionMatrix); under.updateMatrixWorld();
+  eye.updateMatrixWorld(); eye.getWorldPosition(v); eye.getWorldDirection(w).add(v); const other = p => p.addScaledVector(face, -2 * (p.dot(face) - at.dot(face))); under.position.copy(other(v)); under.up.set(0, 1, 0).addScaledVector(face, -2 * face.y); under.lookAt(other(w)); under.projectionMatrix.copy(eye.projectionMatrix); under.updateMatrixWorld();
   shared.mirrorAt.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(under.projectionMatrix).multiply(under.matrixWorldInverse);
   const shown = hide.map(o => o.visible), shadows = gl.shadowMap.autoUpdate; hide.forEach(o => { o.visible = false; }); shared.mirrorOn.value = 0; shared.mirror.value = null; // a picture cannot be read while it is drawn
   gl.shadowMap.autoUpdate = false;

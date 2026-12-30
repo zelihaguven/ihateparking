@@ -1,6 +1,6 @@
 /* The game: driving, traffic, the clock and the score. The parking itself is in brain.js, the picture in city.js. */
 import * as T from 'three';
-import { C, PLAZA, PLACES, JUNCTION, route, main, cut, take, go as follow, forget, car as makeCar, put, city, street, softDot, finish as finishLine, tag } from './city.js';
+import { C, PLAZA, PLACES, JUNCTION, route, main, cut, take, go as follow, forget, car as makeCar, put, city, street, softDot, up, base as level, finish as finishLine, tag } from './city.js';
 import * as Sound from './sound.js';
 import * as Race from './race.js';
 import * as Net from './net.js';
@@ -244,7 +244,7 @@ function hear(m) {
 
 /* ---------- one step of 0.05 s ---------- */
 const OUCH = { car: [t("They'll leave a note"), t('That was parked'), t('Nobody saw that')], taxi: [t('That was a taxi'), t('Oh no, a taxi'), t('He has a union')], kerb: [t('That is a kerb')], pillar: [t('Hello, bollard')], traffic: [t('That one was moving'), t("He's getting out"), t('Istanbul says hi')], rail: [t('The road is that way'), t('Not a boat')], wall: [t('Somebody lives there'), t('It said narrow')] };
-function bump(kind, hard = 1) { if (clock + trip - lastHit < 1.1) return; combo = 0; boosting = false; lastHit = clock + trip; bumps++; Sound.crash(hard); if (!calm) { shake = min(1, 0.45 + hard * 0.1); hold = 0.05; } shout(OUCH[kind][bumps % OUCH[kind].length]); const p = Stack.footprintCentre(me); sparks.forEach(s => { s.visible = true; s.life = 0.5; s.position.set(p[0] + cos(me.yaw) * sign(speed || 1) * 2, 0.8, -p[1] - sin(me.yaw) * -sign(speed || 1) * -2); s.v.set(Math.random() * 8 - 4, 2 + Math.random() * 4, Math.random() * 8 - 4); }); }
+function bump(kind, hard = 1) { if (clock + trip - lastHit < 1.1) return; combo = 0; boosting = false; lastHit = clock + trip; bumps++; Sound.crash(hard); if (!calm) { shake = min(1, 0.45 + hard * 0.1); hold = 0.05; } shout(OUCH[kind][bumps % OUCH[kind].length]); const p = Stack.footprintCentre(me); sparks.forEach(s => { s.visible = true; s.life = 0.5; s.position.set(p[0] + cos(me.yaw) * sign(speed || 1) * 2, up(p[0], p[1]) + 0.8, -p[1] - sin(me.yaw) * -sign(speed || 1) * -2); s.v.set(Math.random() * 8 - 4, 2 + Math.random() * 4, Math.random() * 8 - 4); }); }
 const kind = j => !j.bay?.occupied && j.overlap > 0.65 && j.angle < 22; // the same rule for the player and for my code
 /* makas: slipping past a car with less than a metre to spare. Every one buys turbo and a second for parking. */
 function weave(q) {
@@ -284,7 +284,8 @@ function stepHuman() {
   if (job && (phase === 'road' || phase === 'park') && Jobs.failed(job, { trip, clock, bumps, left, taken })) return over(false);
   if (phase === 'over') held.add('brake');
   const parking = phase === 'park', ahead = S_STREET + 6 - main.beside(here); if (parking || boost <= 0 || !held.has('turbo')) boosting = false; else if (boost > 0.3) boosting = true;
-  const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), fast = top * (go > 0 ? go : 1);
+  const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), hill = parking ? 0 : route.slope(here), fast = top * (go > 0 ? go : 1) * (1 - 1.1 * hill); // slower up a hill, faster down
+  if (abs(speed) > 2) speed -= 4 * hill * DT;
   if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), (parking ? 11 : 16) * (lot.rain ? 0.55 : 1) * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : boosting ? 11 : speed < 14 ? 7 : 4) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
   if (speed > top) speed = max(top, speed - 14 * DT); speed = max(speed, -2.4);
   if (!parking) { const bend = route.calm(here); if (speed > bend) speed = max(bend, speed - 12 * DT); } // it slows down by itself before a sharp bend
@@ -326,16 +327,16 @@ function stepCode() {
 const at = new T.Vector3(), look = new T.Vector3(), wantAt = new T.Vector3(), wantLook = new T.Vector3(); let fov = 33, snap = true, W = 1, H = 1, blend = 1;
 function aim(dt) {
   const [x, y] = Stack.footprintCentre(seen), tall = W / H < 1, side = -y; let f, rate = 3.2;
-  scene.fog.far = phase === 'title' ? 900 : 260; if (phase === 'title') { /* a phone on its side: the title above the buttons */ const low = H < 520 && !tall, k = low ? 1.25 : max(1, 1.62 / (W / H)), z = -PLAZA.y + (low ? 9 : 2.4); f = 33; wantLook.set(PLAZA.x, 0, z); wantAt.set(PLAZA.x, 43 * k, z + 27 * k); }
-  else if (onRoad()) { const h = route.find(seen, here).s, q = route.at(h), b = route.at(h + 9), yaw = q.yaw + wrap(b.yaw - q.yaw) * 0.6, v = min(1.4, abs(showSpeed) / FAST); f = (tall ? 62 : 46) + v * 20; rate = trip < 2.2 && !told ? 1.7 : 5 + v * 7; const back = 12 - v * 2.5, high = 5.2 - v * 1.6; { const c = { x: x - cos(yaw) * back, y: -side - sin(yaw) * back }, e = route.find(c, h - back), wide = route.half(e.s) + 0.4, k = abs(e.d) > wide && e.s > 60 ? route.at(e.s, clamp(e.d, -wide, wide)) : c; wantAt.set(k.x, high, -k.y); } wantLook.set(x + cos(yaw) * 14, tall ? 2.2 : 3.6, side - sin(yaw) * 14); }
+  scene.fog.far = phase === 'title' ? 900 : 260; if (phase === 'title') { /* a phone on its side: the title above the buttons */ const low = H < 520 && !tall, k = low ? 1.25 : max(1, 1.62 / (W / H)), z = -PLAZA.y + (low ? 9 : 2.4); f = 33; wantLook.set(PLAZA.x, level, z); wantAt.set(PLAZA.x, level + 43 * k, z + 27 * k); }
+  else if (onRoad()) { const h = route.find(seen, here).s, q = route.at(h), b = route.at(h + 9), yaw = q.yaw + wrap(b.yaw - q.yaw) * 0.6, v = min(1.4, abs(showSpeed) / FAST); f = (tall ? 62 : 46) + v * 20; rate = trip < 2.2 && !told ? 1.7 : 5 + v * 7; const back = 12 - v * 2.5, high = 5.2 - v * 1.6; { const c = { x: x - cos(yaw) * back, y: -side - sin(yaw) * back }, e = route.find(c, h - back), wide = route.half(e.s) + 0.4, k = abs(e.d) > wide && e.s > 60 ? route.at(e.s, clamp(e.d, -wide, wide)) : c; wantAt.set(k.x, high + max(up(k.x, k.y), up(x, y) - 1), -k.y); } wantLook.set(x + cos(yaw) * 14, (tall ? 2.2 : 3.6) + 0.45 * up(x + cos(yaw) * 14, y + sin(yaw) * 14) + 0.55 * up(x, y), side - sin(yaw) * 14); }
   else { f = tall ? 56 : 42; rate = 2.4; const to = phase === 'park' ? min(...lot.bays.filter(b => !b.occupied).map(b => b.x)) - x : 0, dx = (tall ? 0 : phase === 'auto' ? 1.5 : 2) + clamp((to - 10) * 0.45, 0, 8); // a space far ahead: look that way
     wantAt.set(x - 15 + dx, 25, side * 0.6 + 6); wantLook.set(x + 1.5 + dx, 0, side * 0.6); }
   const a = snap || calm ? 1 : 1 - Math.exp(-rate * dt); at.lerp(wantAt, a); look.lerp(wantLook, a); fov += (f - fov) * a; snap = false;
-  eye.position.copy(at); town.sky.position.set(at.x, 0, at.z); shake *= Math.exp(-9 * dt); if (shake > 0.02) { eye.position.x += sin(performance.now() / 14) * shake * 0.35; eye.position.y += cos(performance.now() / 11) * shake * 0.3; } eye.lookAt(look); if (eye.fov !== fov) { eye.fov = fov; eye.updateProjectionMatrix(); }
+  eye.position.copy(at); town.sky.position.set(at.x, at.y - 6, at.z); shake *= Math.exp(-9 * dt); if (shake > 0.02) { eye.position.x += sin(performance.now() / 14) * shake * 0.35; eye.position.y += cos(performance.now() / 11) * shake * 0.3; } eye.lookAt(look); if (eye.fov !== fov) { eye.fov = fov; eye.updateProjectionMatrix(); }
 }
 // the moon's shadow picture moves in whole pixels, or every edge would shimmer
 const MOON = new T.Vector3(-14, 34, -12), mz = MOON.clone().normalize(), mx = new T.Vector3(0, 1, 0).cross(mz).normalize(), my = mz.clone().cross(mx), spotted = new T.Vector3(), PIXEL = 68 / 2048;
-function place(p) { const [x, y] = Stack.footprintCentre(p); put(body, x, y, p.yaw); const t = spotted.set(x, 0, -y), a = round(t.dot(mx) / PIXEL) * PIXEL, b = round(t.dot(my) / PIXEL) * PIXEL, c = t.dot(mz); moon.target.position.set(0, 0, 0).addScaledVector(mx, a).addScaledVector(my, b).addScaledVector(mz, c); moon.position.copy(moon.target.position).add(MOON); }
+function place(p) { const [x, y] = Stack.footprintCentre(p); put(body, x, y, p.yaw); const t = spotted.set(x, up(x, y), -y), a = round(t.dot(mx) / PIXEL) * PIXEL, b = round(t.dot(my) / PIXEL) * PIXEL, c = t.dot(mz); moon.target.position.set(0, 0, 0).addScaledVector(mx, a).addScaledVector(my, b).addScaledVector(mz, c); moon.position.copy(moon.target.position).add(MOON); }
 /* The car is worked out 20 times a second and drawn 60 times. The picture runs a moment behind and glides
  * between the worked-out places. The code's plan is worked out further ahead, so its thinking does not show as jerks. */
 let trail = [], done = 0, seenAt = 0, seen, showSpeed = 0;
@@ -359,7 +360,7 @@ function half(e, p, x, y, w, h) { const [cx, cy] = Stack.footprintCentre(p); pla
 
 /* ---------- every frame ---------- */
 let before = 0, shot = false, mirrors = true;
-function photograph() { shot = true; const p = main.at(main.from - 60), hidden = [body, known, points, dashes, goal, ...free]; hidden.forEach(o => { o.visible = false; }); town.houses.update({ x: p.x, z: -p.y }, 300); scene.environment?.dispose?.(); scene.environment = surroundings(gl, scene, p.x, 1.6, -p.y).texture; body.visible = true; }
+function photograph() { shot = true; const p = main.at(main.from - 60), hidden = [body, known, points, dashes, goal, ...free]; hidden.forEach(o => { o.visible = false; }); town.houses.update({ x: p.x, z: -p.y }, 300); scene.environment?.dispose?.(); scene.environment = surroundings(gl, scene, p.x, up(p.x, p.y) + 1.6, -p.y).texture; body.visible = true; }
 function frame(now) {
   const real = min(0.1, (now - before) / 1000); before = now; const paused = $('about').open; if (paused || !seen) glide(real, false);
   slow = real > 0.03 ? slow + 1 : max(0, slow - 1); if (slow > 45 && mirrors) { slow = 0; mirrors = false; } else if (slow > 45 && sharp > 0.8) { slow = 0; sharp = min(sharp, devicePixelRatio || 1) * 0.75; const s = snap; resize(); snap = s; } // slow machine: draw fewer pixels
@@ -377,10 +378,10 @@ function frame(now) {
   { const t = now / 1000 - blinked, on = t < 0.13 || (t > 0.24 && t < 0.4); beams.forEach(b => { b.intensity = on ? 2600 : 430; b.distance = on ? 80 : 42; }); }
   listen(real, paused);
   if (phase === 'end') { gl.setScissorTest(true); const a = you?.pose || { ...lot.start }; if (W > 620) { half(eye2, a, 0, 0, W / 2, H); half(eye2, code.pose, W / 2, 0, W / 2, H); } else { half(eye2, a, 0, H / 2, W, H / 2); half(eye2, code.pose, 0, 0, W, H / 2); } gl.setScissorTest(false); gl.setViewport(0, 0, W, H); }
-  else { aim(real); place(seen); ripple(now / 1000); if (rain.visible) rain.fall(now / 1000, eye.position, cos(me.yaw) * showSpeed, -sin(me.yaw) * showSpeed); if (!shot) photograph(); town.houses.update(eye.position, phase === 'title' ? 500 : 270); reflect(gl, scene, eye, [town.low, rain, known, points, dashes, goal, ...free], mirrors); gl.render(scene, eye); if ($('shout').classList.contains('on')) { const v = at2.copy(body.position).setY(2.6).project(eye), e = $('shout'), w = e.offsetWidth, x = clamp((v.x + 1) / 2 * W - w / 2, 12, max(12, W - w - 12)), y = clamp((1 - v.y) / 2 * H - e.offsetHeight - 26, 150, H); e.style.translate = `${x}px ${y}px`; } }
+  else { aim(real); place(seen); ripple(now / 1000); if (rain.visible) rain.fall(now / 1000, eye.position, cos(me.yaw) * showSpeed, -sin(me.yaw) * showSpeed); if (!shot) photograph(); town.houses.update(eye.position, phase === 'title' ? 500 : 270); reflect(gl, scene, eye, [town.low, rain, known, points, dashes, goal, ...free], mirrors, body.position, face.set(0, 1, 0).applyQuaternion(body.quaternion)); gl.render(scene, eye); if ($('shout').classList.contains('on')) { const v = at2.copy(body.position).add(at3.set(0, 2.6, 0)).project(eye), e = $('shout'), w = e.offsetWidth, x = clamp((v.x + 1) / 2 * W - w / 2, 12, max(12, W - w - 12)), y = clamp((1 - v.y) / 2 * H - e.offsetHeight - 26, 150, H); e.style.translate = `${x}px ${y}px`; } }
   requestAnimationFrame(frame);
 }
-const at2 = new T.Vector3();
+const at2 = new T.Vector3(), at3 = new T.Vector3(), face = new T.Vector3();
 
 /* ---------- controls ---------- */
 $('go').onclick = begin; $('race').onclick = $('race2').onclick = () => named(() => enterRace()); $('rename').onclick = () => ask(() => {}); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('friend').onclick = () => named(() => enterRace(Net.invitation(place_))); $('send').onclick = sendLink; $('alone').onclick = () => { if (race.lobby) race.lobby.hurry(); else race.startAt = performance.now() + 3200; }; $('leave').onclick = $('quit').onclick = quit;

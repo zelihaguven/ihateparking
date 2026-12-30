@@ -293,6 +293,51 @@ def agac(rnd):
     lamps([(2.5, -2.5, 3), (-2.5, 2.5, 3)], (0, 0, 6), 260, (1, .72, .45), .6); lamps([(0, 0, 12)], (0, 0, 5), 260, (.5, .5, 1), 4)
 
 
+def leaves(rnd, tips, n, spread, size, leaf, flat=.75):
+    """Clouds of small leaves round the ends of the branches."""
+    for c in tips:
+        for _ in range(n):
+            d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, flat))).normalized() * rnd.uniform(.3, 1.0) * spread; d.z *= flat; at = Vector(c) + d; s = rnd.uniform(.7, 1.3) * size; u = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .5))).normalized(); w = u.cross(d.normalized() + Vector((.01, .3, .2))).normalized()
+            mesh([tuple(at - u * s), tuple(at + w * s * .7), tuple(at + u * s), tuple(at - w * s * .7)], [(0, 1, 2, 3)], rnd.choice(leaf))
+
+
+def moonlight(high): lamps([(6, -9, high + 6)], (0, 0, high * .6), 2600, (.52, .58, 1), 5); lamps([(-5, -4, 2), (5, 4, 2)], (0, 0, high * .7), 90, (1, .62, .55), 3)
+
+
+def fistik(rnd):
+    """A stone pine: a long bare stem and a flat round crown, the shape on the hills of Istanbul."""
+    bark = material("bark", (.32, .20, .15), .9, noise=.6, scale=3, stain=.3); leaf = [material("needle%d" % i, c, .8) for i, c in enumerate(((.05, .13, .07), (.08, .17, .07), (.035, .09, .06)))]
+    p = [(0, 0, -.6), (.12, .05, 2.4), (-.05, .15, 4.8), (.2, .05, 7.0)]; tips = [(.2, 0, 9.6)]
+    for i in range(3): rod(p[i], p[i + 1], (.27 - i * .05, .27 - (i + 1) * .05), bark, 7)
+    for i in range(9): a = 2 * PI * i / 9 + rnd.uniform(-.25, .25); l = rnd.uniform(1.6, 3.3); q = (.2 + cos(a) * l, sin(a) * l, 9.3 - l * .22 + rnd.uniform(-.2, .2)); rod((.15, .05, rnd.uniform(6.2, 7)), q, (.09, .03), bark, 4); tips.append(q)
+    leaves(rnd, tips, 78, 1.45, .27, leaf, .5); core = material('core', (.02, .045, .035), .95, noise=.6, scale=2); ball(.2, 0, 9.45, 2.4, 2.4, .55, m=core, n=9); moonlight(9)
+
+
+def mese(rnd):
+    """A broad old oak of the woods."""
+    bark = material("bark", (.20, .17, .15), .9, noise=.6, scale=3, stain=.3); leaf = [material("leaf%d" % i, c, .8) for i, c in enumerate(((.07, .13, .05), (.11, .16, .05), (.05, .09, .06)))]
+    p = [(0, 0, -.6), (.1, .1, 1.5), (-.1, .1, 3.2), (.1, 0, 5)]; tips = [(0, 0, 8.6), (.6, -.5, 7.4)]
+    for i in range(3): rod(p[i], p[i + 1], (.34 - i * .06, .34 - (i + 1) * .06), bark, 7)
+    for i in range(8): a = 2 * PI * i / 8 + rnd.uniform(-.3, .3); l = rnd.uniform(1.6, 2.7); q = (cos(a) * l, sin(a) * l, rnd.uniform(5.4, 7.8)); rod((0, 0, rnd.uniform(3.2, 4.8)), q, (.11, .03), bark, 4); tips.append(q)
+    leaves(rnd, tips, 84, 1.7, .29, leaf, .85); core = material('core', (.02, .04, .025), .95, noise=.6, scale=2); ball(0, 0, 7.1, 2.0, 2.0, 1.5, m=core, n=9); moonlight(8)
+
+
+def servi(rnd):
+    """A cypress: tall, narrow and dark."""
+    bark = material("bark", (.24, .17, .14), .9, noise=.6, scale=3); leaf = [material("needle%d" % i, c, .8) for i, c in enumerate(((.035, .10, .06), (.05, .13, .07), (.03, .07, .05)))]
+    rod((0, 0, -.6), (0, 0, 9.5), (.2, .03), bark, 6); k = [(z, .95 * sin(PI * min(1, (z - .7) / 9.6) ** .62) + .1) for z in [1.3 + i * .62 for i in range(15)]]
+    for z, r in k: leaves(rnd, [(r * .35 * cos(z * 7), r * .35 * sin(z * 7), z)], 40, r, .25, leaf, .9)
+    core = material('core', (.015, .035, .025), .95, noise=.6, scale=2); ball(0, 0, 5.0, .5, .5, 4.2, m=core, n=8)
+    moonlight(9)
+
+
+def cali(rnd):
+    """Bushes and ferns between the trees, and a stone."""
+    leaf = [material("leaf%d" % i, c, .8) for i, c in enumerate(((.07, .14, .05), (.12, .17, .06), (.05, .10, .06)))]; stone = material("stone", (.24, .24, .26), .9, noise=.5, scale=2.5, stain=.3)
+    leaves(rnd, [(-.7, .1, .45), (.1, .5, .55), (.7, -.2, .35), (-.1, -.5, .3)], 34, .62, .17, leaf, .7)
+    ball(1.25, .5, .1, .42, .32, .28, m=stone, n=8); ball(1.0, .3, .05, .3, .3, .2, m=stone, n=7); moonlight(3)
+
+
 def masa(rnd):
     """Two small tables, low stools and tea."""
     wood = material("wood", (.26, .12, .06), .6, noise=.3, scale=8); iron = material("iron", (.04, .04, .045), .5); tea = material("tea", (.55, .10, .02), .2, .25); glass = material("saucer", (.7, .7, .72), .3); red = material("seat", (.45, .05, .10), .7)
@@ -400,8 +445,8 @@ def ground(): o = mesh([(-9, -9, -.005), (9, -9, -.005), (9, 9, -.005), (-9, 9, 
 
 
 BIG = {"kule": (kule, 1024, 34), "cami": (cami, 2048, 20), "vapur": (vapur, 1024, 5), "saray": (saray, 2048, 9), "saat": (saat, 1024, 12), "tram": (tram, 1024, 2)}
-SMALL = {f.__name__: (f, 0, h) for f, h in ((anit, 5), (kartal, 5), (boga, 4), (kedi, 4), (agac, 4), (masa, .5), (simit, 1), (durak, 1.3), (motor, .6), (cop, .7), (isik, 3), (metro, 1.7), (olta, 1.4), (tezgah, .5), (pisi, .2))}
-FAR = {"kule": 105, "cami": 72, "vapur": 58, "saray": 120, "saat": 50, "tram": 13, "anit": 20, "kartal": 18, "boga": 16, "kedi": 16, "agac": 15, "isik": 11, "metro": 9, "durak": 8, "olta": 7, "pisi": 1.3}
+SMALL = {f.__name__: (f, 0, h) for f, h in ((anit, 5), (kartal, 5), (boga, 4), (kedi, 4), (agac, 4), (fistik, 5), (mese, 5), (servi, 5), (cali, .5), (masa, .5), (simit, 1), (durak, 1.3), (motor, .6), (cop, .7), (isik, 3), (metro, 1.7), (olta, 1.4), (tezgah, .5), (pisi, .2))}
+FAR = {"kule": 105, "cami": 72, "vapur": 58, "saray": 120, "saat": 50, "tram": 13, "anit": 20, "kartal": 18, "boga": 16, "kedi": 16, "agac": 15, "fistik": 19, "mese": 19, "servi": 19, "cali": 5, "isik": 11, "metro": 9, "durak": 8, "olta": 7, "pisi": 1.3}
 
 
 def make(name, out, preview):

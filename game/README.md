@@ -22,7 +22,8 @@ python3 -m http.server --directory game 8000
 | `brain.js` | The mission's decisions: explore, inspect, park, recover, stop |
 | `worker.js` | Runs the three above off the main thread. It gets scans, never the list of bays |
 | `streets.js` | The parking streets, made from a seed |
-| `city.js` | The five routes and the picture: Istanbul, cars, lights |
+| `land.js` | The five routes: bends, hills, woods, valleys, water and bridges |
+| `city.js` | The picture: Istanbul, cars, lights |
 | `look.js` | What makes it look real: models, wet ground, reflections, rain |
 | `game.js` | Driving, traffic, the rival taxi, the clock, score |
 | `art/` | Houses, landmarks, street things, cars and ground, made by the scripts in `tools/game_art` |
