@@ -11,7 +11,7 @@ const { Stack, Streets, judge, carComputer } = window, { drive, dist, clamp, wra
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, DT = 0.05, SECONDS = 75, FAST = 25, TURBO = 34; // m/s
 let gate = [-3, 3], bumped = 0; // gate: how far left and right a car may be when it enters the street. bumped: bumps on the road, before the parking
 let S_STREET, S_JUNCTION, S_AGAIN, S_FINISH, line, race = null, job = null, invited = null, town, place_ = 0;
-let phase = 'title', id = 0, round_ = 0, lot, world, me, speed = 0, steer = 0, clock = 0, codeClock = 0, left = SECONDS, bumps = 0, lastHit = -9, still = 0, here = 0, trip = 0, told = 0, turbo = 4, you = null, code = null, parkedYou = false, quick = false;
+let phase = 'title', id = 0, round_ = 0, lot, world, me, speed = 0, steer = 0, clock = 0, codeClock = 0, left = SECONDS, bumps = 0, lastHit = -9, still = 0, here = 0, trip = 0, told = 0, steered = 0, turbo = 4, you = null, code = null, parkedYou = false, quick = false;
 let scanning = false, waiting = false, tracker = null, plan = null, target = null, dots = [], near = 0, combo = 0, bestCombo = 0, lastNear = -9, boost = 0, boosting = false, tookCut = false, drove = 0, leg = 0, steps = 0, stuck = 0, shake = 0, hold = 0;
 const held = new Set(); let stick = null, lane = null;
 
@@ -92,7 +92,7 @@ function travel(k) { // build the city for one of the routes
   $('where').textContent = t`Drive to ${to(PLACES[k].name)}`; document.querySelectorAll('#places button').forEach((b, i) => b.setAttribute('aria-pressed', i === k));
 }
 function build() { // the street for this round
-  lot = Streets.street(...(job?.street ?? Streets.ROUNDS[round_ % Streets.ROUNDS.length])); world = new Stack.TrueWorld(lot); gate = [-1, 1].map(i => { let y = lot.start.y; while (abs(y) < 5 && [2, 5, 8, 11, 14].every(x => !world.hit({ x, y: y + i * 0.1, yaw: 0 }, 0.7))) y += i * 0.1; return y; });
+  lot = Streets.street(...(job?.street ?? Streets.ROUNDS[(round_ + place_) % Streets.ROUNDS.length])); world = new Stack.TrueWorld(lot); gate = [-1, 1].map(i => { let y = lot.start.y; while (abs(y) < 5 && [2, 5, 8, 11, 14].every(x => !world.hit({ x, y: y + i * 0.1, yaw: 0 }, 0.7))) y += i * 0.1; return y; });
   if (block) { scene.remove(block); block.traverse(o => { if (o.isMesh && !o.parent?.isScene && o.material.type === 'MeshLambertMaterial' && o.geometry.type !== 'PlaneGeometry') o.geometry.dispose(); }); } block = street(lot); scene.add(block); block.taxis.forEach(([c]) => { c.visible = false; }); rival = null; wetter(lot.rain); rain.visible = !!lot.rain;
 }
 function reset() { id++; ended = false; speed = steer = clock = codeClock = bumps = still = bumped = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; traffic.forEach(c => { c.near = c.hurt = c.off = c.slip = c.twist = c.turn = c.hurry = 0; }); parked.forEach(c => { c.near = 0; }); if (town) leave(); dots = []; you = code = null; parkedYou = quick = taken = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
@@ -151,7 +151,7 @@ function mission(i) {
 }
 function over(won) { // the mission is decided
   const i = Jobs.MISSIONS.indexOf(job), time = round(trip + clock), next = (i + 1) % Jobs.MISSIONS.length, was = Jobs.best(store, i); held.clear(); boosting = false; if (rival?.told) rival.back = true; else rival = null; target = null; $('gap').textContent = $('count').textContent = ''; $('shout').classList.remove('on'); $('phone').classList.remove('on');
-  $('verdict').textContent = won ? `${t(job.won)}!` : t(job.lost); const b = won ? Jobs.best(store, i, time) : was;
+  $('verdict').textContent = won ? `${t(job.won)}!` : taken || left > 0 || job.time ? t(job.lost) : t("Time's up"); const b = won ? Jobs.best(store, i, time) : was;
   $('score').textContent = won ? `${job.time ? t`${plural(job.time - time, 'second')} to spare.` : t`Done in ${plural(time, 'second')}.`}${was === null ? '' : b < was ? t('\nYour best so far.') : t`\nYour best: ${b} s`}` : taken || left > 0 || job.time ? t(job.tip) : t('You ran out of time.');
   $('onward').textContent = won ? t`Next: ${t(Jobs.MISSIONS[next].name)}` : t('Try again'); $('onward').onclick = () => mission(won ? next : i); $('mine2').hidden = !won; show('over'); setTimeout(() => $('onward').focus({ preventScroll: true }), 50);
 }
@@ -284,15 +284,19 @@ function stepHuman() {
   if (job && (phase === 'road' || phase === 'park') && Jobs.failed(job, { trip, clock, bumps, left, taken })) return over(false);
   if (phase === 'over') held.add('brake');
   const parking = phase === 'park', ahead = S_STREET + 6 - main.beside(here); if (parking || boost <= 0 || !held.has('turbo')) boosting = false; else if (boost > 0.3) boosting = true;
-  const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), hill = parking ? 0 : route.slope(here), fast = top * (go > 0 ? go : 1) * (1 - 1.1 * hill); // slower up a hill, faster down
-  if (abs(speed) > 2) speed -= 4 * hill * DT;
+  const top = parking ? 3.6 : min(boosting ? TURBO : FAST, Math.sqrt(144 + 16 * max(0, ahead))), go = clamp((held.has('up') || boosting) - held.has('down') + (stick ? stick.y : 0), -1, 1), turn = clamp(held.has('left') - held.has('right') - (stick ? stick.x : 0), -1, 1), hill = parking ? 0 : route.slope(here), fast = top * (go > 0 ? go : 1) * (1 - 2 * hill); // slower up a hill, faster down
+  if (abs(speed) > 2) speed -= 9 * hill * DT;
   if (held.has('brake') || (go && speed * go < 0)) speed -= sign(speed) * min(abs(speed), (parking ? 11 : 16) * (lot.rain ? 0.55 : 1) * DT); else if (go && speed <= fast) speed = min(fast, speed + go * (parking ? 2.4 : boosting ? 11 : speed < 14 ? 7 : 4) * DT); else speed -= sign(speed) * min(abs(speed), (parking ? 1.8 : 1.2) * DT);
   if (speed > top) speed = max(top, speed - 14 * DT); speed = max(speed, -2.4);
-  if (!parking) { const bend = route.calm(here); if (speed > bend) speed = max(bend, speed - 12 * DT); } // it slows down by itself before a sharp bend
+  if (!parking) { const bend = route.calm(here) * (1 - hill); if (speed > bend) speed = max(bend, speed - 12 * DT); } // it slows down by itself before a sharp bend
   const lock = VEHICLE.maxSteering / (1 + max(0, abs(speed) - 3) * 0.32); let want = turn * lock;
   if (!parking) { // hands off the wheel and the car follows the road; on the wheel it cannot turn across it
     const f = route.find(me, here), off = wrap(me.yaw - f.yaw);
-    if (turn) { lane = null; if (abs(off) > 0.5 && off * turn > 0) want = 0; } else if (speed > 0.5) { const wide = route.half(f.s) - 1.4; lane = clamp(lane ?? f.d, -wide, wide); if (route === main && f.s > S_STREET - 45) lane = clamp(lane, ...gate); const L = 5 + speed * 0.6, a = route.at(f.s + L, lane); want = clamp(Math.atan2(2 * VEHICLE.wheelbase * sin(wrap(Math.atan2(a.y - me.y, a.x - me.x) - me.yaw)), L), -lock, lock); }
+    if (turn) { lane = null; if (abs(off) > 0.5 && off * turn > 0) want = 0; } else if (speed > 0.5) {
+      // a bend pulls the car to its outside: somebody has to steer. Scraping along the edge costs speed, not a bump
+      const wide = route.half(f.s) - 1.4, k = wrap(route.at(f.s + 6).yaw - route.at(f.s - 6).yaw) / 12, slide = max(0, speed * speed * abs(k) - 4.5) * 0.3; lane = clamp((lane ?? f.d) - sign(k) * slide * DT, -wide, wide);
+      if (slide > 0.6 && abs(lane) > wide - 0.05 && lane * k < 0) { speed = max(min(speed, 8), speed - 13 * DT); if (!steered) { steered = 1; shout(t('Steer!'), 900); } }
+      if (route === main && f.s > S_STREET - 45) lane = clamp(lane, ...gate); const L = 5 + speed * 0.6, a = route.at(f.s + L, lane); want = clamp(Math.atan2(2 * VEHICLE.wheelbase * sin(wrap(Math.atan2(a.y - me.y, a.x - me.x) - me.yaw)), L), -lock, lock); }
   }
   const rate = (parking ? 2.3 : 1.8) * (lot.rain && !parking ? 0.75 : 1); steer += clamp(want - steer, -rate * DT, rate * DT); steer = clamp(steer, -lock, lock);
   let q = drive(me, speed, steer, DT);
@@ -328,7 +332,7 @@ const at = new T.Vector3(), look = new T.Vector3(), wantAt = new T.Vector3(), wa
 function aim(dt) {
   const [x, y] = Stack.footprintCentre(seen), tall = W / H < 1, side = -y; let f, rate = 3.2;
   scene.fog.far = phase === 'title' ? 900 : 260; if (phase === 'title') { /* a phone on its side: the title above the buttons */ const low = H < 520 && !tall, k = low ? 1.25 : max(1, 1.62 / (W / H)), z = -PLAZA.y + (low ? 9 : 2.4); f = 33; wantLook.set(PLAZA.x, level, z); wantAt.set(PLAZA.x, level + 43 * k, z + 27 * k); }
-  else if (onRoad()) { const h = route.find(seen, here).s, q = route.at(h), b = route.at(h + 9), yaw = q.yaw + wrap(b.yaw - q.yaw) * 0.6, v = min(1.4, abs(showSpeed) / FAST); f = (tall ? 62 : 46) + v * 20; rate = trip < 2.2 && !told ? 1.7 : 5 + v * 7; const back = 12 - v * 2.5, high = 5.2 - v * 1.6; { const c = { x: x - cos(yaw) * back, y: -side - sin(yaw) * back }, e = route.find(c, h - back), wide = route.half(e.s) + 0.4, k = abs(e.d) > wide && e.s > 60 ? route.at(e.s, clamp(e.d, -wide, wide)) : c; wantAt.set(k.x, high + max(up(k.x, k.y), up(x, y) - 1), -k.y); } wantLook.set(x + cos(yaw) * 14, (tall ? 2.2 : 3.6) + 0.45 * up(x + cos(yaw) * 14, y + sin(yaw) * 14) + 0.55 * up(x, y), side - sin(yaw) * 14); }
+  else if (onRoad()) { const h = route.find(seen, here).s, q = route.at(h), b = route.at(h + 9), yaw = q.yaw + wrap(b.yaw - q.yaw) * 0.6, v = min(1.4, abs(showSpeed) / FAST); f = (tall ? 62 : 46) + v * 20; rate = trip < 2.2 && !told ? 1.7 : 5 + v * 7; const back = 12 - v * 2.5, high = 5.2 - v * 1.6; { const c = { x: x - cos(yaw) * back, y: -side - sin(yaw) * back }, e = route.find(c, h - back), wide = route.half(e.s) + 0.4, k = abs(e.d) > wide && e.s > 60 ? route.at(e.s, clamp(e.d, -wide, wide)) : c; wantAt.set(k.x, high + max(up(k.x, k.y), up(x, y) - 1), -k.y); } wantLook.set(x + cos(yaw) * 14, (tall ? 2.2 : 3.6) + 0.65 * up(x + cos(yaw) * 14, y + sin(yaw) * 14) + 0.35 * up(x, y), side - sin(yaw) * 14); }
   else { f = tall ? 56 : 42; rate = 2.4; const to = phase === 'park' ? min(...lot.bays.filter(b => !b.occupied).map(b => b.x)) - x : 0, dx = (tall ? 0 : phase === 'auto' ? 1.5 : 2) + clamp((to - 10) * 0.45, 0, 8); // a space far ahead: look that way
     wantAt.set(x - 15 + dx, 25, side * 0.6 + 6); wantLook.set(x + 1.5 + dx, 0, side * 0.6); }
   const a = snap || calm ? 1 : 1 - Math.exp(-rate * dt); at.lerp(wantAt, a); look.lerp(wantLook, a); fov += (f - fov) * a; snap = false;

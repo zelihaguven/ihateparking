@@ -36,7 +36,7 @@ export function drive(r, dt, world, all, rush = 0) { // rush: metres behind (+) 
   }
   let room = ROOM, lead = 0; for (const o of near) { const e = o.s - r.s - 4.7; if (e > -2 && abs(o.d - r.d) < 1.95 && e < room) { room = e; lead = o.v; } }
   r.boost = min(1, r.boost + dt * 0.05 * r.turbo); if (r.boosting && (r.boost <= 0.02 || room < 25)) r.boosting = false; else if (!r.boosting && r.boost > 0.45 && room > 70 && r.v > 18) r.boosting = true; if (r.boosting) r.boost -= dt / 3;
-  const top = min(road.calm(r.s) * 1.05, r.boosting ? 31 : r.pace) * (1 + clamp(rush / 400, -0.1, 0.15)) * (r.on === 'cut' ? 0.9 : 1) * (1 - 1.1 * (road.slope?.(r.s) ?? 0)), safe = room >= ROOM ? top : max(0, lead + sign(room - 1.5) * sqrt(2 * 7 * abs(room - 1.5))), want = r.done ? max(0, sqrt(max(0, 2 * 7 * (finish + 34 - (r.seat % 2) * 9 - r.s)))) : min(top, safe);
+  const top = min(road.calm(r.s) * 1.05, r.boosting ? 31 : r.pace) * (1 + clamp(rush / 400, -0.1, 0.15)) * (r.on === 'cut' ? 0.9 : 1) * (1 - 2 * (road.slope?.(r.s) ?? 0)), safe = room >= ROOM ? top : max(0, lead + sign(room - 1.5) * sqrt(2 * 7 * abs(room - 1.5))), want = r.done ? max(0, sqrt(max(0, 2 * 7 * (finish + 34 - (r.seat % 2) * 9 - r.s)))) : min(top, safe);
   r.v += clamp(want - r.v, -15 * dt, (r.boosting ? 11 : r.v < 14 ? 7 : 4) * dt); r.v = max(0, r.v);
   const wide = road.half(r.s) - 1.05; let aim = clamp(r.lane ?? r.d, -wide, wide); // never into a car that is level with us
   for (const o of near) { const e = o.s - r.s, reach = 5.4 + abs(o.v - r.v) * 0.25; if (abs(e) < reach && (o.d - r.d) * (aim - r.d) > 0 && abs(o.d - r.d) < abs(aim - r.d) + 2) { const gap = abs(o.d - r.d) - 2.05, to = r.d + sign(aim - r.d) * gap; aim = aim > r.d ? min(aim, to) : max(aim, to); } }
