@@ -1,4 +1,4 @@
-"""Beyoğlu apartment blocks for the game, modelled and lit in Blender.
+"""Istanbul apartment blocks for the game, modelled and lit in Blender.
 
     python buildings.py OUT [--preview] [names...]
 
@@ -20,11 +20,15 @@ TYPES = {
     "beton": dict(wall=(.42, .37, .36), trim=(.30, .27, .28), floors=6, cols=3, style="modern", shop="MARKET", neon=(1, .85, .6), seed=21),
     "sari": dict(wall=(.55, .38, .20), trim=(.66, .58, .46), floors=4, cols=3, style="balcony", shop="DÖNER", neon=(1, .2, .3), seed=33),
     "tas": dict(wall=(.33, .30, .30), trim=(.48, .45, .43), floors=5, cols=3, style="cumba", shop="OTEL", neon=(.72, .35, 1), seed=41),
+    "tugla": dict(wall=(.33, .13, .085), trim=(.47, .42, .36), floors=4, cols=3, style="arched", shop="PLAK", neon=(1, .55, .3), seed=52, pattern="brick"),
+    "ahsap": dict(wall=(.60, .57, .52), trim=(.17, .11, .08), floors=3, cols=4, style="cumba", shop="LOKUM", neon=(1, .3, .5), seed=65, pattern="boards"),
+    "apartman": dict(wall=(.42, .50, .47), trim=(.60, .58, .54), floors=6, cols=3, style="modern", shop="BERBER", neon=(.3, .8, 1), seed=74, pattern="tiles"),
+    "cam": dict(wall=(.10, .12, .16), trim=(.22, .24, .28), floors=10, cols=6, style="glass", shop="MARKET", neon=(.45, .75, 1), seed=88),
 }
 mats = {}
 
 
-def material(name, colour, rough=.8, emit=0., metal=0., noise=0., scale=3., bump=0., stain=0.):
+def material(name, colour, rough=.8, emit=0., metal=0., noise=0., scale=3., bump=0., stain=0., pattern=None):
     key = (name, colour, emit)
     if key in mats:
         return mats[key]
@@ -43,6 +47,11 @@ def material(name, colour, rough=.8, emit=0., metal=0., noise=0., scale=3., bump
             t.links.new(r.outputs[0], mix.inputs["B"]); return mix.outputs["Result"]
         c = shade(n.outputs["Fac"], 1.12, noise, colour)
         if stain: c = shade(streak.outputs["Fac"], 1.05, stain, c)
+        if pattern:
+            wide, high, gap, dark = {"brick": (.42, .13, .012, .45), "boards": (6, .17, .012, .35), "tiles": (.30, .15, .006, .75), "blocks": (.95, .42, .018, .62)}[pattern]
+            k = t.nodes.new("ShaderNodeTexBrick"); k.inputs["Scale"].default_value = 1; k.inputs["Brick Width"].default_value = wide; k.inputs["Row Height"].default_value = high; k.inputs["Mortar Size"].default_value = gap; k.inputs["Color1"].default_value = (1, 1, 1, 1); k.inputs["Color2"].default_value = (.78, .74, .72, 1); k.inputs["Mortar"].default_value = (dark,) * 3 + (1,)
+            flat = t.nodes.new("ShaderNodeSeparateXYZ"); t.links.new(co.outputs["Object"], flat.inputs[0]); add = t.nodes.new("ShaderNodeMath"); t.links.new(flat.outputs[0], add.inputs[0]); t.links.new(flat.outputs[1], add.inputs[1]); uv = t.nodes.new("ShaderNodeCombineXYZ"); t.links.new(add.outputs[0], uv.inputs[0]); t.links.new(flat.outputs[2], uv.inputs[1]); t.links.new(uv.outputs[0], k.inputs["Vector"])
+            mix = t.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 1; t.links.new(c, mix.inputs["A"]); t.links.new(k.outputs["Color"], mix.inputs["B"]); c = mix.outputs["Result"]
         t.links.new(c, b.inputs["Base Color"])
         if bump:
             k = t.nodes.new("ShaderNodeBump"); k.inputs["Strength"].default_value = bump; k.inputs["Distance"].default_value = .02; t.links.new(n.outputs["Fac"], k.inputs["Height"]); t.links.new(k.outputs[0], b.inputs["Normal"])
@@ -139,8 +148,10 @@ def railing(x0, x1, y0, y1, z, iron):
 
 def building(name):
     k = TYPES[name]; rnd = random.Random(k["seed"]); modern = k["style"] == "modern"
-    wall = material("wall", k["wall"], .9, noise=.30, scale=2.4, bump=.25, stain=.24); trim = material("trim", k["trim"], .8, noise=.22, scale=5, bump=.15, stain=.16)
+    wall = material("wall", k["wall"], .9, noise=.30, scale=2.4, bump=.25, stain=.24, pattern=k.get("pattern")); trim = material("trim", k["trim"], .8, noise=.22, scale=5, bump=.15, stain=.16)
     iron = material("iron", (.02, .02, .025), .45, metal=.6); dark = material("dark", (.03, .03, .04), .6); top = SHOP + k["floors"] * FLOOR
+    side = material("side", tuple(v * .72 for v in k["wall"]), .95, noise=.35, scale=1.4, stain=.5)
+    if k["style"] == "glass": return office(k, rnd, trim, wall, side, dark, iron)
     # upper floors
     ww, wh = (1.75, 1.55) if modern else (1.05, 1.95); holes, wins = [], []; bay = k["style"] == "cumba"; mid = 1.15 if k["cols"] == 4 else 1.35
     cols = [W * (i + .5) / k["cols"] - W / 2 for i in range(k["cols"])]
@@ -151,9 +162,14 @@ def building(name):
             holes.append((x - ww / 2, x + ww / 2, z, z + wh)); wins.append((x, z))
     wall_with_holes(holes, -W / 2, W / 2, SHOP, top, 0, wall)
     for x, z in wins: window(x, z, ww, wh, 0, rnd, trim, k["style"])
-    side = material("side", tuple(v * .72 for v in k["wall"]), .95, noise=.35, scale=1.4, stain=.5)
     mesh([(-W / 2, 0, 0), (-W / 2, D, 0), (-W / 2, D, top + .9), (-W / 2, 0, top + .9), (W / 2, 0, 0), (W / 2, D, 0), (W / 2, D, top + .9), (W / 2, 0, top + .9)], [(1, 0, 3, 2), (4, 5, 6, 7), (5, 1, 2, 6)], side)
     mesh([(-W / 2, 0, top + .5), (W / 2, 0, top + .5), (W / 2, D, top + .5), (-W / 2, D, top + .5)], [(0, 1, 2, 3)], dark)
+    for x in (-W / 2, W / 2): # small windows in the side walls, seen at every corner
+        for f in range(k["floors"]):
+            for y in (3.1, 6.2):
+                if rnd.random() < .3: continue
+                z = SHOP + f * FLOOR + 1; e = .02 if x > 0 else -.02; lit = rnd.random() < .4; box(min(x, x + e), max(x, x + e), y - .5, y + .5, z, z + 1.3, material("sideroom", (1, .66, .36), 1, .8) if lit else material("glass", (.012, .014, .03), .08), "")
+                for a, b, c, d in ((y - .58, y - .5, z - .08, z + 1.38), (y + .5, y + .58, z - .08, z + 1.38), (y - .5, y + .5, z + 1.3, z + 1.38), (y - .5, y + .5, z - .08, z)): box(min(x, x + 2 * e), max(x, x + 2 * e), a, b, c, d, trim, "")
     if bay: # the cumba: a closed bay hanging over the pavement on brackets
         z0, z1, bx, by = SHOP + .25, SHOP + (k["floors"] - 1) * FLOOR - .1, 1.75, -.95; hs, ws = [], []
         for f in range(k["floors"] - 1):
@@ -187,11 +203,41 @@ def building(name):
     for f in range(k["floors"]):
         if rnd.random() < .65: x = rnd.choice([-W / 2 + .62, W / 2 - .62]) if not modern else W / 2 - .7; z = SHOP + f * FLOOR + 1.9; box(x - .4, x + .4, -.34, 0, z, z + .55, metal, "b"); box(x - .2, x + .25, -.345, -.33, z + .07, z + .48, dark, "b")
     for x in (-W / 2 + .1,): box(x, x + .1, -.12, 0, .1, top, material("pipe", (.25, .24, .24), .6), "btu")
+    if name == "apartman": # dishes and washing
+        for f in range(1, k["floors"]):
+            z = SHOP + f * FLOOR + 1.35; x = rnd.uniform(-3.6, -1)
+            if f % 2: mesh([(x, -1.25, z)] + [(x + .38 * math.cos(math.pi * i / 6), -1.38, z + .38 * math.sin(math.pi * i / 6)) for i in range(12)], [(0, i % 12 + 1, (i + 1) % 12 + 1) for i in range(12)], metal); box(x - .02, x + .02, -1.3, -1.0, z - .3, z - .26, iron)
+            elif rnd.random() < .8:
+                box(-3.4, 1, -1.12, -1.10, z - .32, z - .30, iron, ""); x = -3.2
+                while x < .6: w = rnd.uniform(.3, .6); box(x, x + w, -1.12, -1.10, z - .3 - rnd.uniform(.5, .9), z - .3, material("cloth%d" % rnd.randrange(5), rnd.choice([(.6, .6, .65), (.5, .15, .25), (.2, .3, .5), (.6, .5, .35), (.65, .35, .5)]), .9), ""); x += w + rnd.uniform(.05, .3)
     # roof
     box(-2.2, -.4, 3, 5, top + .5, top + 2.4, side, "u"); tank = material("tank", (.35, .37, .42), .4, metal=.4); box(1.4, 2.8, 2.2, 3.4, top + 1.1, top + 2, tank, ""); box(.6, 1.3, 1.6, 1.65, top + .9, top + 1.6, metal, "")
     # shop
     shop(k, rnd, trim, wall, dark, iron)
     return top
+
+
+def office(k, rnd, trim, wall, side, dark, iron):
+    """A glass office block: some floors are still working."""
+    top = SHOP + k["floors"] * 3.5; steel = material("steel", (.16, .17, .20), .3, metal=.8); glass = material("tower glass", (.02, .03, .06), .04); cool = [(.80, .90, 1), (1, .86, .66), (.72, .84, 1)]; n = 6; w = W / n
+    for f in range(k["floors"]):
+        z = SHOP + f * 3.5; busy = rnd.random() < .5; tone = rnd.choice(cool); box(-W / 2, W / 2, -.02, .3, z, z + .75, material("spandrel", (.05, .06, .09), .12), "b")
+        for i in range(n):
+            x = -W / 2 + i * w
+            if not (busy and rnd.random() < .85 or rnd.random() < .12): box(x, x + w, .06, .1, z + .75, z + 3.5, glass, "btulr"); continue
+            box(x, x + w, 2.2, 2.22, z + .75, z + 3.5, material("office%d" % cool.index(tone), tone, 1, .34), "btulr"); mesh([(x, .1, z + 3.42), (x + w, .1, z + 3.42), (x + w, 2.2, z + 3.42), (x, 2.2, z + 3.42)], [(0, 3, 2, 1)], material("ceiling", (.6, .6, .6), .9)); mesh([(x, .1, z + .76), (x + w, .1, z + .76), (x + w, 2.2, z + .76), (x, 2.2, z + .76)], [(0, 1, 2, 3)], dark)
+            for a in (x, x + w): mesh([(a, .1, z + .76), (a, 2.2, z + .76), (a, 2.2, z + 3.42), (a, .1, z + 3.42)], [(0, 1, 2, 3)], material("partition", (.4, .4, .42), .9))
+            for y in (.5, 1.4): box(x + .25, x + w - .25, y, y + .14, z + 3.36, z + 3.4, material("tube%d" % cool.index(tone), tone, 1, 5), "")
+            if rnd.random() < .6: box(x + .2, x + w - .3, 1.0, 1.5, z + .76, z + 1.5, dark, "b"); box(x + .4, x + .95, 1.1, 1.15, z + 1.55, z + 1.9, material("screen", (.4, .6, 1), 1, .9), "")
+            if rnd.random() < .35: box(x + .04, x + w - .04, .16, .18, z + rnd.uniform(1.8, 2.8), z + 3.42, material("blind", (.5, .5, .5), .9), "")
+        for q in (z + .75, z + 2.7): box(-W / 2, W / 2, -.06, .04, q, q + .06, steel, "b")
+    for i in range(n + 1): x = -W / 2 + i * (W - .08) / n; box(x, x + .08, -.16, .04, SHOP, top + .8, steel, "b")
+    box(-W / 2, W / 2, -.3, .1, SHOP - .05, SHOP + .2, steel, "b"); box(-W / 2, W / 2, -.1, .3, top, top + .9, wall, "u")
+    mesh([(-W / 2, .1, 0), (-W / 2, D, 0), (-W / 2, D, top + .9), (-W / 2, .1, top + .9), (W / 2, .1, 0), (W / 2, D, 0), (W / 2, D, top + .9), (W / 2, .1, top + .9)], [(1, 0, 3, 2), (4, 5, 6, 7), (5, 1, 2, 6)], side); mesh([(-W / 2, 0, top + .5), (W / 2, 0, top + .5), (W / 2, D, top + .5), (-W / 2, D, top + .5)], [(0, 1, 2, 3)], dark)
+    for x in (-W / 2, W / 2):
+        for f in range(k["floors"]): e = .02 if x > 0 else -.02; z = SHOP + f * 3.5 + .9; box(min(x, x + e), max(x, x + e), 1, D - 1, z, z + 1.7, material("sidelit", (.75, .86, 1), 1, .45) if rnd.random() < .3 else glass, "")
+    box(-2, 1.5, 3, 6, top + .5, top + 2.6, side, "u"); box(2.9, 2.96, 3, 3.06, top + .5, top + 5, steel, ""); box(2.84, 3.02, 2.94, 3.12, top + 5, top + 5.18, material("beacon", (1, .05, .08), 1, 8), "")
+    shop(k, rnd, trim, wall, dark, iron); return top
 
 
 def shop(k, rnd, trim, wall, dark, iron):
@@ -204,7 +250,14 @@ def shop(k, rnd, trim, wall, dark, iron):
     # the lit inside, with shelves and goods, behind glass
     glow = (1, .80, .56) if neon[0] > .6 else (.82, .92, 1); box(x0, x1, 1.6, 1.62, .3, z1, material("back", glow, 1, .75), "btulr"); mesh([(x0, .1, z1), (x1, .1, z1), (x1, 1.6, z1), (x0, 1.6, z1), (x0, .1, .3), (x1, .1, .3), (x1, 1.6, .3), (x0, 1.6, .3)], [(0, 3, 2, 1), (4, 5, 6, 7), (0, 4, 7, 3), (1, 2, 6, 5)], material("inside", (.55, .48, .42), .8))
     goods = [(.7, .12, .10), (.8, .55, .15), (.15, .35, .6), (.75, .7, .6), (.2, .45, .2), (.6, .2, .45)]
-    for r in range(4):
+    if k["seed"] in (7, 52, 41): # a café: panelled wall, counter, small tables, hanging lamps
+        panel = material("panel", (.20, .10, .06), .6, noise=.3, scale=8); box(x0, x1, 1.56, 1.6, .3, 1.5, panel, "b"); box(x0 + 2.2, x1 - .3, 1.2, 1.5, .3, 1.35, panel, "b"); box(x0 + 2.1, x1 - .2, 1.15, 1.55, 1.35, 1.41, material("marble", (.7, .68, .66), .2), ""); box(x1 - 1.5, x1 - .8, 1.25, 1.5, 1.41, 1.95, material("machine", (.6, .6, .62), .2, metal=.9), "")
+        for x in (x0 + .7, x0 + 1.9, x0 + 3.3, x1 - .8):
+            box(x - .32, x + .32, .4, .95, .98, 1.02, material("marble", (.7, .68, .66), .2), ""); box(x - .04, x + .04, .64, .72, .3, .98, iron, "")
+            for q in (x - .62, x + .44): box(q, q + .2, .5, .85, .3, .76, panel, "u"); box(q if q < x else q + .16, q + .04 if q < x else q + .2, .5, .85, .76, 1.2, panel, "u")
+        for x in (x0 + .7, x0 + 1.9, x0 + 3.3, x1 - .8): box(x - .01, x + .01, .67, .69, 2.2, z1, iron, ""); box(x - .12, x + .12, .56, .8, 2.02, 2.2, material("bulb", (1, .72, .42), 1, 6), "")
+        for i in range(5): x = x0 + 2.4 + i * .6; box(x, x + .4, 1.54, 1.56, 1.75, 2.3, material("poster%d" % (i % 3), goods[i], .7, .12), "b")
+    for r in range(0 if k["seed"] in (7, 52, 41) else 4):
         z = .75 + r * .5; box(x0, x1, 1.25, 1.6, z - .04, z, material("shelf", (.25, .16, .10), .7), "b"); x = x0 + .1
         while x < x1 - .3: w = rnd.uniform(.12, .32); box(x, x + w, 1.3, 1.5, z, z + rnd.uniform(.16, .4), material("good%d" % rnd.randrange(6), rnd.choice(goods), .6, .10), "bu"); x += w + rnd.uniform(.02, .12)
     for x in (x0 + 1.2, (x0 + x1) / 2 + .2, x1 - 1.0): box(x - .13, x + .13, .7, .96, z1 - .5, z1 - .3, material("bulb", (1, .84, .6), 1, 11), "")
@@ -228,7 +281,7 @@ def lights(scene):
     w = bpy.data.worlds.new("night"); scene.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (.034, .030, .115, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.15
     def area(loc, target, size, power, colour):
         l = bpy.data.lights.new("a", "AREA"); l.size = size; l.energy = power; l.color = colour; o = bpy.data.objects.new("a", l); scene.collection.objects.link(o); o.location = loc; o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-    area((-5.5, -4.6, 6.9), (-4.5, 0, 3.6), .5, 330, (1, .66, .44)); area((6.5, -4.6, 6.9), (4.5, 0, 3.6), .5, 330, (1, .58, .50)); area((0, -13, 3), (0, 0, 6), 9, 420, (.85, .35, .72)); area((3, -22, 26), (0, 0, 9), 6, 1500, (.42, .46, 1))
+    area((-5.5, -4.6, 6.9), (-4.5, 0, 3.6), .5, 330, (1, .66, .44)); area((6.5, -4.6, 6.9), (4.5, 0, 3.6), .5, 330, (1, .58, .50)); area((0, -13, 3), (0, 0, 6), 9, 420, (.85, .35, .72)); area((3, -22, 26), (0, 0, 9), 6, 1500, (.42, .46, 1)); area((-14, 3, 8), (-4.5, 5, 9), 4, 260, (.95, .55, .55)); area((14, 3, 8), (4.5, 5, 9), 4, 260, (.7, .5, .95))
 
 
 def ground_plane(scene): # the wet street throws light back up
@@ -242,7 +295,7 @@ def render_settings(scene, samples):
 
 def make(name, out, preview):
     bpy.ops.wm.read_factory_settings(use_empty=True); mats.clear(); font.__dict__.pop("sign", None); scene = bpy.context.scene
-    building(name); parts = [o for o in scene.objects if o.type == "MESH"]; lights(scene); floor = ground_plane(scene); render_settings(scene, 48 if preview else 64)
+    building(name); parts = [o for o in scene.objects if o.type == "MESH"]; lights(scene); floor = ground_plane(scene); render_settings(scene, 48 if preview else 28)
     if preview:
         cam = bpy.data.cameras.new("c"); cam.lens = 26; c = bpy.data.objects.new("c", cam); scene.collection.objects.link(c); c.location = (-6.5, -13.5, 2.4); c.rotation_euler = (Vector((.6, 0, 7.6)) - c.location).to_track_quat("-Z", "Y").to_euler(); scene.camera = c
         scene.render.resolution_x, scene.render.resolution_y = 640, 800; scene.render.filepath = str(out / f"{name}.png"); bpy.ops.render.render(write_still=True); return
