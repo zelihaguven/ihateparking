@@ -72,9 +72,10 @@ export const isShared = g => [...cache.values()].some(p => p.includes(g)) || [..
 
 /* ---------- shop names: one picture with all of them, one little board per house ---------- */
 const NAMES = ['KAHVE', 'KİTAP', 'ECZANE', 'MARKET', 'DÖNER', 'OTEL', 'ÇAY EVİ', 'BÖREK', 'SİMİT', 'PLAK', 'BERBER', 'LOKUM', 'MEYHANE', 'ÇİÇEK', 'TERZİ', 'BALIK'], TINTS = [['#ffd9ea', '#ff2f86'], ['#e2f6ff', '#2f9dff'], ['#e0ffea', '#22d67a'], ['#fff3d8', '#ffb347'], ['#ffe0e2', '#ff3a4e'], ['#f0e2ff', '#a259ff']];
-const shopOf = i => (i * 7 + (i >> 3)) % 16;
+/* what each place is known for: bookshops and hotels in Taksim, fish and tea in Beşiktaş, records and taverns in Kadıköy */
+const SHOPS = [[1, 5, 4, 0, 11, 13, 1, 9], [15, 6, 7, 8, 3, 6, 13], [9, 12, 15, 0, 1, 12, 11], [0, 9, 14, 5, 0, 12, 6], [2, 3, 10, 5, 0, 14, 2]], shopOf = (i, place) => SHOPS[place][(i * 3 + (i >> 3)) % SHOPS[place].length];
 let board, blade;
-function signs(blocks) {
+function signs(blocks, place) {
   if (!board) {
     const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = 1024; c.height = 1024;
     q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '88px Anton'; NAMES.forEach((n, i) => { const x = 256 + i % 2 * 512, y = 66 + floor(i / 2) * 128, [ink, neon] = TINTS[i % 6]; q.letterSpacing = '6px'; q.shadowColor = neon; q.shadowBlur = 26; q.fillStyle = neon; q.fillText(n, x, y); q.shadowBlur = 10; q.fillStyle = ink; q.fillText(n, x, y); });
@@ -82,12 +83,12 @@ function signs(blocks) {
     board.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((uv.x + cell.x) / 2.0, (uv.y + 7.0 - cell.y) / 8.0);'); };
   }
   const g = new T.PlaneGeometry(4.4, 1.1), cell = new Float32Array(blocks.length * 2), m = new T.InstancedMesh(g, board, blocks.length), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
-  blocks.forEach((b, i) => { const n = shopOf(i), yaw = b.yaw + (b.side < 0 ? PI : 0), out = 4.5 + 0.27, x = b.x + Math.sin(yaw) * out + Math.cos(yaw) * 0.975, y = b.y - Math.cos(yaw) * out + Math.sin(yaw) * 0.975; cell[i * 2] = n % 2; cell[i * 2 + 1] = floor(n / 2); m.setMatrixAt(i, M.compose(new T.Vector3(x, 3.28, -y), Q.setFromAxisAngle(up, yaw), one)); });
+  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0), out = 4.5 + 0.27, x = b.x + Math.sin(yaw) * out + Math.cos(yaw) * 0.975, y = b.y - Math.cos(yaw) * out + Math.sin(yaw) * 0.975; cell[i * 2] = n % 2; cell[i * 2 + 1] = floor(n / 2); m.setMatrixAt(i, M.compose(new T.Vector3(x, 3.28, -y), Q.setFromAxisAngle(up, yaw), one)); });
   g.setAttribute('cell', new T.InstancedBufferAttribute(cell, 2)); m.frustumCulled = false; return m;
 }
 
 /* the small signs that stick out over the pavement, to be read from both sides */
-function blades(blocks) {
+function blades(blocks, place) {
   if (!blade) {
     const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = 1024; q.textAlign = 'center';
     NAMES.forEach((n, i) => { const x = i % 4 * 256, y = floor(i / 4) * 256, [ink, neon] = TINTS[i % 6], g = q.createLinearGradient(0, y, 0, y + 256); g.addColorStop(0, neon); g.addColorStop(1, `color-mix(in srgb, ${neon} 62%, #140d33)`); q.fillStyle = g; q.fillRect(x, y, 256, 256); q.strokeStyle = ink; q.lineWidth = 8; q.strokeRect(x + 14, y + 14, 228, 228); q.fillStyle = '#fff'; q.font = '140px Anton'; q.fillText(n[0], x + 128, y + 158); q.font = '50px Anton'; q.fillText(n, x + 128, y + 222, 206); });
@@ -95,7 +96,7 @@ function blades(blocks) {
     blade.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((uv.x + cell.x) / 4.0, (uv.y + 3.0 - cell.y) / 4.0);'); };
   }
   const g = new T.PlaneGeometry(0.98, 1.1), cell = new Float32Array(blocks.length * 4), m = new T.InstancedMesh(g, blade, blocks.length * 2), M = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
-  blocks.forEach((b, i) => { const n = shopOf(i), yaw = b.yaw + (b.side < 0 ? PI : 0); for (const k of [0, 1]) { const right = k ? 4.295 : 4.125, x = b.x + Math.cos(yaw) * right + Math.sin(yaw) * 5.125, y = b.y + Math.sin(yaw) * right - Math.cos(yaw) * 5.125; cell.set([n % 4, floor(n / 4)], (i * 2 + k) * 2); m.setMatrixAt(i * 2 + k, M.compose(new T.Vector3(x, 5.15, -y), Q.setFromAxisAngle(up, yaw + (k ? PI / 2 : -PI / 2)), one)); } });
+  blocks.forEach((b, i) => { const n = shopOf(i, place), yaw = b.yaw + (b.side < 0 ? PI : 0); for (const k of [0, 1]) { const right = k ? 4.295 : 4.125, x = b.x + Math.cos(yaw) * right + Math.sin(yaw) * 5.125, y = b.y + Math.sin(yaw) * right - Math.cos(yaw) * 5.125; cell.set([n % 4, floor(n / 4)], (i * 2 + k) * 2); m.setMatrixAt(i * 2 + k, M.compose(new T.Vector3(x, 5.15, -y), Q.setFromAxisAngle(up, yaw + (k ? PI / 2 : -PI / 2)), one)); } });
   g.setAttribute('cell', new T.InstancedBufferAttribute(cell, 2)); m.frustumCulled = false; return m;
 }
 
@@ -111,7 +112,7 @@ export function terrace(blocks, place, small = []) {
     m.computeBoundingSphere(); g.add(m); m.userData.house = shape;
   }
   for (const [n, h] of Object.entries(houses)) if (!kinds.includes(n)) h.material.map.dispose(); // the graphics card forgets the houses of other places
-  g.add(signs(blocks), blades(blocks));
+  g.add(signs(blocks, place), blades(blocks, place));
   g.update = (p, sight) => { for (const m of g.children) { const h = m.userData.house; if (!h) continue; const s = m.boundingSphere, d = Math.hypot(s.center.x - p.x, s.center.z - p.z) - s.radius; m.visible = d < min(sight, h.reach ?? sight); m.geometry = d < 30 ? h.near : d < 90 ? h.far : h.plain; } };
   return g;
 }
@@ -148,8 +149,9 @@ export function reflect(gl, scene, eye, hide, on = true) {
   const width = min(720, max(200, floor(gl.domElement.width * 0.4))), height = floor(width / eye.aspect); if (target.width !== width || target.height !== height) target.setSize(width, height);
   eye.updateMatrixWorld(); eye.getWorldPosition(v); eye.getWorldDirection(w).add(v); under.position.set(v.x, -v.y, v.z); under.up.set(0, -1, 0); under.lookAt(w.x, -w.y, w.z); under.projectionMatrix.copy(eye.projectionMatrix); under.updateMatrixWorld();
   shared.mirrorAt.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(under.projectionMatrix).multiply(under.matrixWorldInverse);
-  const shown = hide.map(o => o.visible), shadows = gl.shadowMap.autoUpdate; hide.forEach(o => { o.visible = false; }); shared.mirrorOn.value = 0; gl.shadowMap.autoUpdate = false;
-  gl.setRenderTarget(target); gl.clear(); gl.render(scene, under); gl.setRenderTarget(null); shared.mirrorOn.value = 1; gl.shadowMap.autoUpdate = shadows; hide.forEach((o, i) => { o.visible = shown[i]; });
+  const shown = hide.map(o => o.visible), shadows = gl.shadowMap.autoUpdate; hide.forEach(o => { o.visible = false; }); shared.mirrorOn.value = 0; shared.mirror.value = null; // a picture cannot be read while it is drawn
+  gl.shadowMap.autoUpdate = false;
+  gl.setRenderTarget(target); gl.clear(); gl.render(scene, under); gl.setRenderTarget(null); shared.mirrorOn.value = 1; shared.mirror.value = target.texture; gl.shadowMap.autoUpdate = shadows; hide.forEach((o, i) => { o.visible = shown[i]; });
 }
 /* rain: short streaks in a box around the camera; every drop falls through the box and starts again at the top */
 export function rainfall(count = 1400) {

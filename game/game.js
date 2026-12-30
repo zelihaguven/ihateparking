@@ -9,6 +9,7 @@ import { t, plural, to, at as inPlace, weAreAt, page, other, tr } from './lang.j
 import { load, rainfall, reflect, ripple, surroundings, wetter } from './look.js';
 const { Stack, Streets, judge, carComputer } = window, { drive, dist, clamp, wrap, VEHICLE, RES, N } = Stack, { sin, cos, abs, sign, min, max, round, PI } = Math;
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, DT = 0.05, SECONDS = 75, FAST = 25, TURBO = 34; // m/s
+let gate = [-3, 3], bumped = 0; // gate: how far left and right a car may be when it enters the street. bumped: bumps on the road, before the parking
 let S_STREET, S_JUNCTION, S_AGAIN, S_FINISH, line, race = null, job = null, invited = null, town, place_ = 0;
 let phase = 'title', id = 0, round_ = 0, lot, world, me, speed = 0, steer = 0, clock = 0, codeClock = 0, left = SECONDS, bumps = 0, lastHit = -9, still = 0, here = 0, trip = 0, told = 0, turbo = 4, you = null, code = null, parkedYou = false, quick = false;
 let scanning = false, waiting = false, tracker = null, plan = null, target = null, dots = [], near = 0, combo = 0, bestCombo = 0, lastNear = -9, boost = 0, boosting = false, tookCut = false, drove = 0, leg = 0, steps = 0, stuck = 0, shake = 0, hold = 0;
@@ -91,14 +92,14 @@ function travel(k) { // build the city for one of the routes
   $('where').textContent = t`Drive to ${to(PLACES[k].name)}`; document.querySelectorAll('#places button').forEach((b, i) => b.setAttribute('aria-pressed', i === k));
 }
 function build() { // the street for this round
-  lot = Streets.street(...(job?.street ?? Streets.ROUNDS[round_ % Streets.ROUNDS.length])); world = new Stack.TrueWorld(lot);
+  lot = Streets.street(...(job?.street ?? Streets.ROUNDS[round_ % Streets.ROUNDS.length])); world = new Stack.TrueWorld(lot); gate = [-1, 1].map(i => { let y = lot.start.y; while (abs(y) < 5 && [2, 5, 8, 11, 14].every(x => !world.hit({ x, y: y + i * 0.1, yaw: 0 }, 0.7))) y += i * 0.1; return y; });
   if (block) { scene.remove(block); block.traverse(o => { if (o.isMesh && !o.parent?.isScene && o.material.type === 'MeshLambertMaterial' && o.geometry.type !== 'PlaneGeometry') o.geometry.dispose(); }); } block = street(lot); scene.add(block); block.taxis.forEach(([c]) => { c.visible = false; }); rival = null; wetter(lot.rain); rain.visible = !!lot.rain;
 }
-function reset() { id++; speed = steer = clock = codeClock = bumps = still = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; traffic.forEach(c => { c.near = c.hurt = c.off = c.slip = c.twist = c.turn = c.hurry = 0; }); parked.forEach(c => { c.near = 0; }); if (town) leave(); dots = []; you = code = null; parkedYou = quick = taken = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
+function reset() { id++; ended = false; speed = steer = clock = codeClock = bumps = still = bumped = leg = steps = stuck = shake = trip = told = hold = 0; lastHit = -9; left = SECONDS; scanning = waiting = false; tracker = plan = target = null; take(main); near = combo = bestCombo = boost = drove = 0; lastNear = -9; boosting = tookCut = false; traffic.forEach(c => { c.near = c.hurt = c.off = c.slip = c.twist = c.turn = c.hurry = 0; }); parked.forEach(c => { c.near = 0; }); if (town) leave(); dots = []; you = code = null; parkedYou = quick = taken = false; held.clear(); lane = null; known.visible = false; mapBytes.fill(0); mapTexture.needsUpdate = true; $('shout').classList.remove('on'); $('phone').classList.remove('on'); $('count').textContent = ''; }
 function title() { if (!town.houses.whole && loaded) travel(place_); reset(); me = rear({ x: PLAZA.x + 11.5, y: PLAZA.y + 4.6, yaw: 0.16 }); here = route.find(me).s; fill(); show('title'); }
-function road() { if (phase === 'title') Sound.ignition(); else { Sound.wake(); reset(); const q = route.at(S_AGAIN, -1.65); me = rear(q); here = S_AGAIN; fill(); snap = true; } show('road'); }
+function road() { if (phase === 'title') { Sound.ignition(); lane = -1.65; } else { Sound.wake(); reset(); const q = route.at(S_AGAIN, -1.65); me = rear(q); here = S_AGAIN; fill(); snap = true; } show('road'); }
 function arrive() { // the moment the street begins: behind you the traffic closes up
-  show('park'); left = (job && Jobs.timeLeft(job, trip)) ?? SECONDS + min(near, 20); clock = 0; drove = trip; boosting = false; const gap = shortGap(); phone(job ? t(job.near) : lot.row ? t`Nose in or back in. Space: ${lot.bays[0].w.toFixed(1)} m wide. Your car: ${VEHICLE.width} m.` : gap ? t`One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout(t('PARK. NOW.'), 1800); Sound.horn({ far: 0.15 }); if (Math.random() < 0.6) Sound.play('meow', { vol: 0.5, pan: 0.6, far: 0.3, after: 3 + Math.random() * 6 }); arrivedAt = performance.now(); computer();
+  show('park'); left = (job && Jobs.timeLeft(job, trip)) ?? SECONDS + min(near, 20); clock = 0; drove = trip; bumped = bumps; boosting = false; const gap = shortGap(); phone(job ? t(job.near) : lot.row ? t`Nose in or back in. Space: ${lot.bays[0].w.toFixed(1)} m wide. Your car: ${VEHICLE.width} m.` : gap ? t`One space left: ${gap.toFixed(1)} m. Your car: ${VEHICLE.length} m.` : MESSAGES[round_ % MESSAGES.length][1]); shout(t('PARK. NOW.'), 1800); Sound.horn({ far: 0.15 }); if (Math.random() < 0.6) Sound.play('meow', { vol: 0.5, pan: 0.6, far: 0.3, after: 3 + Math.random() * 6 }); arrivedAt = performance.now(); computer();
   if (lot.rival) rival = { ...lot.rival, i: 0, back: false, wait: 0, told: false };
 }
 let arrivedAt = 0, rival = null, taken = false;
@@ -125,19 +126,19 @@ function straight() { // skip the driving, show the parking
   Sound.ignition(); reset(); quick = true; me = { ...lot.start }; here = S_STREET; snap = true; arrivedAt = performance.now(); traffic.forEach(c => { c.s = -99; }); computer(); auto(); }
 function auto() { // hands off
   if (rival) { if (rival.told) rival.back = true; else rival = null; }
-  if (phase === 'park') you = { parked: false, time: clock, bumps, pose: { ...me } }; show('auto'); speed = 0; held.clear(); turbo = 4; $('speed').textContent = t('4x speed'); caption(t('Move over.'), t('My code has never seen this street.')); known.visible = true; decide({ takeover: true }); }
+  if (phase === 'park') you = { parked: false, late: left <= 0, time: clock, bumps: bumps - bumped, pose: { ...me } }; show('auto'); speed = 0; held.clear(); turbo = 4; $('speed').textContent = t('4x speed'); caption(t('Move over.'), t('My code has never seen this street.')); known.visible = true; decide({ takeover: true }); }
 const caption = (a, b) => { $('capbig').textContent = a; $('capsmall').textContent = b; };
 function finish() {
-  const j = judge(lot, me), run = { parked: kind(j), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps, angle: j.angle, pose: { ...me } };
+  const j = judge(lot, me), run = { parked: kind(j), time: phase === 'auto' ? codeClock : clock, bumps: phase === 'auto' ? 0 : bumps - bumped, angle: j.angle, pose: { ...me } };
   if (rival?.told) rival.back = true; else rival = null;
-  if (phase === 'park') { you = run; parkedYou = true; Sound.parked(); shout(t('You parked it!'), 1600); show('pause'); const j = job; setTimeout(() => { if (phase !== 'pause') return; if (j) over(true); else myTurn(); }, j ? 1300 : 1900); return; }
-  code = run; plan = null; if (run.parked) Sound.parked(); caption(run.parked ? t('Parked.') : t('No safe space.'), run.parked ? t('Nothing touched.') : t('So it stopped. Better than scratching someone.')); show('auto'); ended = true; setTimeout(() => { ended = false; if (phase === 'auto') end(); }, 2200);
+  if (phase === 'park') { you = run; parkedYou = true; Sound.parked(); shout(t('You parked it!'), 1600); show('pause'); const j = job, k = id; setTimeout(() => { if (phase !== 'pause' || k !== id) return; if (j) over(true); else myTurn(); }, j ? 1300 : 1900); return; }
+  code = run; plan = null; if (run.parked) Sound.parked(); caption(run.parked ? t('Parked.') : t('No safe space.'), run.parked ? t('Nothing touched.') : t('So it stopped. Better than scratching someone.')); show('auto'); ended = true; const k = id; setTimeout(() => { if (k !== id) return; ended = false; if (phase === 'auto') end(); }, 2200);
 }
 function myTurn() { me = { ...lot.start }; snap = true; id++; mapBytes.fill(0); mapTexture.needsUpdate = true; computer(); auto(); caption(t('My turn.'), t('Same street. My code has never seen it.')); }
 let ended = false;
 function end() {
-  known.visible = false; target = null; dots = []; const drive = drove ? t`\nDrove there in ${plural(round(drove), 'second')}, ${plural(near, 'near miss')}` : '', line = r => r.parked ? t`Parked in ${plural(round(r.time), 'second')}\n${plural(r.bumps, 'bump')}, ${round(r.angle)}° crooked` : null;
-  $('you').textContent = you ? (line(you) || t`Gave up after ${plural(round(you.time), 'second')}\n${plural(you.bumps, 'bump')}`) + drive : t('Did not even try'); $('code').textContent = line(code) || t('Found no safe space, so it stopped'); $('again').textContent = job ? t('Missions') : you ? t`Next: ${PLACES[(place_ + 1) % PLACES.length].name}` : t('Now let me try'); $('share').textContent = t('Share'); snap = true; show('end');
+  known.visible = false; target = null; dots = []; const drive = drove ? t`\nDrove there in ${plural(round(drove), 'second')}, ${plural(near, 'near miss')}, ${plural(bumped, 'bump')}` : '', line = r => r.parked ? t`Parked in ${plural(round(r.time), 'second')}\n${plural(r.bumps, 'bump')}, ${round(r.angle)}° crooked` : null;
+  $('you').textContent = you ? (line(you) || (you.late ? t`Time ran out after ${plural(round(you.time), 'second')}\n${plural(you.bumps, 'bump')}` : t`Gave up after ${plural(round(you.time), 'second')}\n${plural(you.bumps, 'bump')}`)) + drive : t('Did not even try'); $('code').textContent = line(code) || t('Found no safe space, so it stopped'); $('again').textContent = job ? t('Missions') : you ? t`Next: ${PLACES[(place_ + 1) % PLACES.length].name}` : t('Now let me try'); $('share').textContent = t('Share'); snap = true; show('end');
 }
 function again() { if (job) return missions(); if (you) { round_++; travel((place_ + 1) % PLACES.length); } build(); phase = 'end'; road(); }
 /* ---------- missions ---------- */
@@ -154,7 +155,7 @@ function over(won) { // the mission is decided
   $('score').textContent = won ? `${job.time ? t`${plural(job.time - time, 'second')} to spare.` : t`Done in ${plural(time, 'second')}.`}${was === null ? '' : b < was ? t('\nYour best so far.') : t`\nYour best: ${b} s`}` : taken || left > 0 || job.time ? t(job.tip) : t('You ran out of time.');
   $('onward').textContent = won ? t`Next: ${t(Jobs.MISSIONS[next].name)}` : t('Try again'); $('onward').onclick = () => mission(won ? next : i); $('mine2').hidden = !won; show('over'); setTimeout(() => $('onward').focus({ preventScroll: true }), 50);
 }
-function quit() { job = null; build(); title(); } // back to the start
+function quit() { endRace(); job = null; build(); title(); snap = true; } // back to the start
 async function share() {
   const where = inPlace(PLACES[place_].name), mine = !you ? t`I let her code park in ${where}.` : you.parked ? t`I parked in ${where} in ${plural(round(you.time), 'second')} with ${plural(you.bumps, 'bump')}.` : t`I gave up parking in ${where} after ${plural(you.bumps, 'bump')}.`, text = t`${mine} Her code: ${code.parked ? `${plural(round(code.time), 'second')}, ${plural(code.bumps, 'bump')}` : t('stopped safely')}.`, url = location.protocol === 'https:' && !location.hostname.includes('claude') ? location.href : 'https://github.com/zelihaguven/ihateparking', say = x => { $('share').textContent = x; };
   try { await navigator.share({ text, url }); } catch (e) { if (e.name !== 'AbortError') navigator.clipboard?.writeText(`${text} ${url}`).then(() => say(t('Copied')), () => say(t('Could not copy'))); }
@@ -190,13 +191,13 @@ const keeper = r => [Net.me, ...r.others.filter(o => o.id && performance.now() -
 function stepRace(dt) {
   const r = race, now = performance.now(), W2 = world2(), mine = r.mine; if (phase === 'grid') {
     const left = r.lobby ? r.lobby.left() : r.startAt && r.startAt - now, ids = r.lobby?.list() ?? [], who = ids.map(i => i + r.lobby.name(i)).join(); if (r.lobby && who !== r.who && ids.includes(Net.me)) { r.who = who; document.fonts.load('40px Anton', who).then(() => { if (race === r && phase === 'grid') r.others.forEach(o => { o.g.name4.write(''); o.g.name4.write(o.name); }); }, () => {}); seat(ids); }
-    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (!r.room ? t('Looking for other drivers') : r.lobby ? t('Waiting for your friend') : r.cut ? t('Could not connect. Trying again') : t('Connecting')) : sec > 3 ? `${r.lobby?.full ? t('That race is full\n') : others < 1 ? '' : r.room ? (others > 1 ? t`${r.others.filter(o => o.id).map(o => o.name === t('Friend') ? t('Your friend') : o.name).join(t(' and '))} are here\n` : t`${r.others.filter(o => o.id).map(o => o.name === t('Friend') ? t('Your friend') : o.name).join(t(' and '))} is here\n`) : t`${plural(others, 'driver')} joined\n`}${t`Racing in ${sec}`}` : ''; const wait = !!r.room && left === null; if ($('room').hidden === wait) { $('room').hidden = !wait; $('typed').blur(); }
+    const sec = left === null ? null : Math.ceil(left / 1000), others = ids.length - 1; $('waiting').textContent = left === null ? (!r.room ? t('Looking for other drivers') : r.lobby ? (r.guest && now - r.since > 7000 ? t('Nobody is here yet. Is the code right?') : t('Waiting for your friend')) : r.cut ? t('Could not connect. Trying again') : t('Connecting')) : sec > 3 ? `${r.lobby?.full ? t('That race is full\n') : others < 1 ? '' : r.room ? (others > 1 ? t`${r.others.filter(o => o.id).map(o => o.name === t('Friend') ? t('Your friend') : o.name).join(t(' and '))} are here\n` : t`${r.others.filter(o => o.id).map(o => o.name === t('Friend') ? t('Your friend') : o.name).join(t(' and '))} is here\n`) : t`${plural(others, 'driver')} joined\n`}${t`Racing in ${sec}`}` : ''; const wait = !!r.room && left === null; if ($('room').hidden === wait) { $('room').hidden = !wait; $('typed').blur(); }
     if (sec !== null && sec <= Race.COUNT && sec !== r.count && sec > 0) { r.count = sec; shout(String(sec), 900); Sound.message(); }
     if (left !== null && left <= 0) { show('road'); shout(t('GO!'), 900); Sound.horn({ far: 0.1 }); trip = 0; r.others.forEach(o => { o.heard = now; }); }
   } else {
     const c = Stack.footprintCentre(me), f = route.find({ x: c[0], y: c[1] }, here); Object.assign(mine, { on: route === cut ? 'cut' : 'main', s: f.s, d: f.d, v: speed }); const all = [mine, ...r.others], keep = keeper(r) === Net.me, people = all.filter(o => (o.me || o.id) && !o.done), front = people.length ? people.reduce((a, o) => a + Race.progress(o, W2), 0) / people.length : null;
     for (const o of r.others) {
-      if (o.id && !o.done && now - o.heard > 3000) { Object.assign(o, Race.CREW[0], { name: o.name, id: null, news: null, turbo: 0.5 }); } // it left: one of my drivers takes the wheel
+      if (o.id && !o.done && now - o.heard > 3000) { Object.assign(o, Race.CREW[0], { name: o.name, id: null, news: null, turbo: 0.5, gone: true }); } // it left: one of my drivers takes the wheel
       if (o.id || !keep) { if (o.news) Race.follow(o, dt, W2); else if (!o.id) Race.drive(o, dt, W2, all); } else { Race.drive(o, dt, W2, all, front === null ? 0 : front - Race.progress(o, W2)); if (!o.done && o.on === 'main' && o.s >= S_FINISH) o.done = round(trip * 100) / 100; }
     }
     if (!mine.done && mine.on === 'main' && mine.s >= S_FINISH) { mine.done = round(trip * 100) / 100; r.over = now; }
@@ -212,11 +213,11 @@ function duel(r, table, W2) {
   if (!mine.done && trip > 3) for (const o of friends) { const g = gap(o), ahead = g > 2.5 ? 1 : g < -2.5 ? -1 : o.ahead; if (o.ahead && ahead !== o.ahead && !o.done) { r.said = performance.now(); shout(ahead < 0 ? t`You passed ${o.name}!` : t`${o.name} passed you!`, 1500); } o.ahead = ahead; }
   const near = friends.filter(o => !o.done).sort((a, b) => abs(gap(a)) - abs(gap(b)))[0], m = near ? round(abs(gap(near))) : 0; $('gap').textContent = mine.done || !near ? '' : m < 3 ? t`Side by side with ${near.name}` : gap(near) > 0 ? t`${near.name} is ${m} m ahead` : t`${near.name} is ${m} m behind`;
   if (mine.done) $('duel').textContent = friends.map(o => { const d = abs(o.done.toFixed(1) - mine.done.toFixed(1)), by = d > 0.05 ? d.toFixed(1) : max(0.01, abs(o.done - mine.done)).toFixed(2); // the same as in the table
-    return table.indexOf(o) > table.indexOf(mine) ? (o.done ? t`You beat ${o.name} by ${by} s` : t`You beat ${o.name}`) : t`${o.name} beat you by ${by} s`; }).join('\n');
+    return table.indexOf(o) > table.indexOf(mine) ? (o.done ? t`You beat ${o.name} by ${by} s` : t`You beat ${o.name}`) : t`${o.name} beat you by ${by} s`; }).concat(r.lobby?.again ? t`${r.lobby.name(r.lobby.again).trim() || t('Your friend')} wants to race again` : []).join('\n');
 }
 function board(table, place) {
-  const key = table.map(o => o.name + (o.done ? o.done.toFixed(1) : '')).join(); if (key === race.key) return; race.key = key; $('place').textContent = place === 1 ? t('You won!') : t(Race.NTH[place - 1]);
-  $('table').replaceChildren(...table.map((o, i) => { const li = document.createElement('li'), cells = [['b', t(Race.NTH[i])], ['span', o.name], ['span', o.done ? t`${o.done.toFixed(1)} s` : t('still driving')]].map(([tag, x]) => { const e = document.createElement(tag); e.textContent = x; return e; }); if (o.me) li.className = 'me'; li.append(...cells); return li; }));
+  const key = table.map(o => o.name + (o.done ? o.done.toFixed(1) : o.gone ? '-' : '')).join(); if (key === race.key) return; race.key = key; $('place').textContent = place === 1 ? t('You won!') : t(Race.NTH[place - 1]);
+  $('table').replaceChildren(...table.map((o, i) => { const li = document.createElement('li'), cells = [['b', t(Race.NTH[i])], ['span', o.name], ['span', o.done ? t`${o.done.toFixed(1)} s` : o.gone ? t('left the race') : t('still driving')]].map(([tag, x]) => { const e = document.createElement(tag); e.textContent = x; return e; }); if (o.me) li.className = 'me'; li.append(...cells); return li; }));
 }
 let rubbed = 0;
 function rub(q) { // two racers side by side push each other, nobody is thrown off the road
@@ -228,7 +229,8 @@ async function sendLink() {
   const here2 = /^https?:$/.test(location.protocol) && !location.hostname.includes('claude') ? location.href.split('#')[0] : 'https://ihateparking.dumpzgo.com/', url = `${here2}#race-${race.room}`;
   try { if (navigator.share) await navigator.share({ text: t('Race me to a parking space.'), url }); else { await navigator.clipboard.writeText(url); $('send').textContent = t('Link copied'); } } catch (e) { if (e.name !== 'AbortError') prompt(t('Send this link to your friend'), url); }
 }
-function joinRoom(code) { const k = Net.roadOf(code); if (k !== place_) { endRace(); travel(k); title(); } enterRace(code); }
+function joinRoom(code) { // a friend's room: by link or by code
+  const k = Net.roadOf(code); if (k !== place_) { endRace(); travel(k); title(); } enterRace(code); Object.assign(race, { guest: true, since: performance.now() }); }
 
 /* ---------- talking to the car's computer ---------- */
 function scan() { scanning = true; post({ type: 'scan', id, pose: me, t: clock + codeClock, auto: phase === 'auto' }); }
@@ -251,7 +253,7 @@ function weave(q) {
     if (o.s < -50 || !o.p) continue; const dx = o.p.x - x, dy = o.p.y - y, along = c * dx + s * dy, gap = abs(-s * dx + c * dy) - VEHICLE.width;
     if (along > 3) o.near = 1; else if (along < 0 && o.near === 1) { // level with it now
       o.near = 0; if (gap > 1.05 || along < -6 || speed < 9 || speed - (o.v || 0) * o.dir < 3.5) continue;
-      near++; combo++; bestCombo = max(bestCombo, combo); lastNear = trip; boost = min(1, boost + (o.dir < 0 || o.parked ? 0.3 : 0.2)); Sound.pass(sign(s * dx - c * dy) || 1, speed - (o.v || 0) * o.dir); shout(combo > 1 ? t`Near miss x${combo}` : t('Near miss!'), 900);
+      near++; combo++; bestCombo = max(bestCombo, combo); lastNear = trip; boost = min(1, boost + (o.dir < 0 || o.parked ? 0.3 : 0.2)); Sound.pass(sign(s * dx - c * dy) || 1, speed - (o.v || 0) * o.dir); shout(combo > 1 ? t`Near miss x${combo}` : near > 1 ? t('Near miss!') : t('Near miss! +turbo'), 900);
     }
   }
 }
@@ -289,28 +291,28 @@ function stepHuman() {
   const lock = VEHICLE.maxSteering / (1 + max(0, abs(speed) - 3) * 0.32); let want = turn * lock;
   if (!parking) { // hands off the wheel and the car follows the road; on the wheel it cannot turn across it
     const f = route.find(me, here), off = wrap(me.yaw - f.yaw);
-    if (turn) { lane = null; if (abs(off) > 0.5 && off * turn > 0) want = 0; } else if (speed > 0.5) { const wide = route.half(f.s) - 1.4; lane = clamp(lane ?? f.d, -wide, wide); const L = 5 + speed * 0.6, a = route.at(f.s + L, lane); want = clamp(Math.atan2(2 * VEHICLE.wheelbase * sin(wrap(Math.atan2(a.y - me.y, a.x - me.x) - me.yaw)), L), -lock, lock); }
+    if (turn) { lane = null; if (abs(off) > 0.5 && off * turn > 0) want = 0; } else if (speed > 0.5) { const wide = route.half(f.s) - 1.4; lane = clamp(lane ?? f.d, -wide, wide); if (route === main && f.s > S_STREET - 45) lane = clamp(lane, ...gate); const L = 5 + speed * 0.6, a = route.at(f.s + L, lane); want = clamp(Math.atan2(2 * VEHICLE.wheelbase * sin(wrap(Math.atan2(a.y - me.y, a.x - me.x) - me.yaw)), L), -lock, lock); }
   }
   const rate = (parking ? 2.3 : 1.8) * (lot.rain && !parking ? 0.75 : 1); steer += clamp(want - steer, -rate * DT, rate * DT); steer = clamp(steer, -lock, lock);
   let q = drive(me, speed, steer, DT);
   if (parking) {
     clock += DT; left -= DT; const hit = world.hit(q); if (hit) { bump(hit.ref.kind); speed = 0; } else if (rival?.at && !rival.back && overlap(q, rival.at) && !overlap(me, rival.at)) { bump('taxi'); speed = 0; } else me = q; stepRival();
-    const j = judge(lot, me); target = j.overlap > 0.3 && !j.bay.occupied ? { center: [j.bay.x, j.bay.y], yaw: j.bay.yaw } : null; still = kind(j) && abs(speed) < 0.05 ? still + DT : 0; if (still > 0.6) return finish();
+    const j = judge(lot, me); target = j.overlap > 0.3 && !j.bay.occupied ? { center: [j.bay.x, j.bay.y], yaw: j.bay.yaw } : null; still = kind(j) && !go && abs(speed) < 0.05 ? still + DT : 0; if (still > (j.angle < 8 || job ? 0.6 : 2) || (left <= 0 && !job && kind(j))) return finish(); // crooked: time to put it right
     if (left <= 0 && !job) { shout(t("Time's up"), 1200); return auto(); }
   } else {
     trip += DT; if (boosting) boost = max(0, boost - DT / 3); if (combo && trip - lastNear > 5) combo = 0;
     let f = route.find(q, here); const o = route === main ? cut : main; if (f.s > route.from - 4 && f.s < route.to + 25) { // two roads here: off the edge of one, onto the other
       const e = o.find(q); if (e.s > o.from - 5 && e.s < o.to + 1 && abs(f.d) > route.half(f.s) - 1 && abs(e.d) < o.half(e.s) - 1) { take(o); f = e; here = e.s; lane = null; if (o === cut && !tookCut) { tookCut = true; shout(t('Short cut!'), 1200); } }
     } else if (route === cut && f.s > cut.to + 25) { take(main); f = main.find(q); here = f.s; }
-    const half = route.half(f.s) - 1, first = f.s < 40 ? 8 : 0;
-    if (abs(f.d) > half || first) { const d = clamp(f.d, -half, half), p = route.at(max(f.s, 40), d); if (abs(f.d) > half + 0.02 && abs(speed) > 4 && abs(wrap(q.yaw - f.yaw)) > 0.1 && !(f.d < 0 && route === main && abs(f.s - main.from) < 35)) bump(route === cut ? 'wall' : 'rail', abs(speed) / 4); q = { x: p.x, y: p.y, yaw: q.yaw + wrap(f.yaw - q.yaw) * 0.25 }; speed *= first ? 0.9 : 1 - min(0.1, abs(wrap(q.yaw - f.yaw)) * 0.3); }
+    const half = route.half(f.s) - 1, first = f.s < 40 ? 8 : 0, close = route === main ? clamp((f.s - S_STREET + 30) / 34, 0, 1) : 0, right = -half + (gate[0] + half) * close, left = half + (gate[1] - half) * close; // the parked cars begin: the road gets narrower
+    if (f.d > left || f.d < right || first) { const d = clamp(f.d, right, left), p = route.at(max(f.s, 40), d); if (abs(f.d) > half + 0.02 && abs(speed) > 4 && abs(wrap(q.yaw - f.yaw)) > 0.1 && !(f.d < 0 && route === main && abs(f.s - main.from) < 35)) bump(route === cut ? 'wall' : 'rail', abs(speed) / 4); q = { x: p.x, y: p.y, yaw: q.yaw + wrap(f.yaw - q.yaw) * 0.25 }; speed *= first ? 0.9 : 1 - min(0.1, abs(wrap(q.yaw - f.yaw)) * 0.3); }
     const block = [...traffic, ...(route === cut ? parked : [])].find(c => c.s > -50 && overlap(q, rear(c.p)));
     if (block) q = beside(q, block);
     else weave(q);
     if (race) q = rub(q);
     me = q; here = route.find(me, here).s; const pose = Stack.footprintCentre(me);
     if (!race && !told && route === main && here > S_STREET - 190) { told = 1; const m = MESSAGES[round_ % MESSAGES.length][0]; phone(lot.rain ? t('It is pouring here. Brakes are slow.') : m.call ? m() : m); }
-    if (me.x >= 8 && route === main && here > S_JUNCTION && phase === 'road') { if (world.hit(me)) me = { ...me, y: clamp(pose[1], -3, 3), yaw: me.yaw * 0.3 }; arrive(); }
+    if (me.x >= 8 && route === main && here > S_JUNCTION && phase === 'road') { for (const turn of [0.3, 0]) if (world.hit(me, 0.1)) me = { ...me, y: clamp(me.y, ...gate), yaw: me.yaw * turn }; arrive(); }
   }
 }
 function stepCode() {
@@ -324,9 +326,10 @@ function stepCode() {
 const at = new T.Vector3(), look = new T.Vector3(), wantAt = new T.Vector3(), wantLook = new T.Vector3(); let fov = 33, snap = true, W = 1, H = 1, blend = 1;
 function aim(dt) {
   const [x, y] = Stack.footprintCentre(seen), tall = W / H < 1, side = -y; let f, rate = 3.2;
-  scene.fog.far = phase === 'title' ? 900 : 260; if (phase === 'title') { const k = max(1, 1.62 / (W / H)); f = 33; wantLook.set(PLAZA.x, 0, -PLAZA.y + 2.4); wantAt.set(PLAZA.x, 43 * k, -PLAZA.y + 2.4 + 27 * k); }
+  scene.fog.far = phase === 'title' ? 900 : 260; if (phase === 'title') { /* a phone on its side: the title above the buttons */ const low = H < 520 && !tall, k = low ? 1.25 : max(1, 1.62 / (W / H)), z = -PLAZA.y + (low ? 9 : 2.4); f = 33; wantLook.set(PLAZA.x, 0, z); wantAt.set(PLAZA.x, 43 * k, z + 27 * k); }
   else if (onRoad()) { const h = route.find(seen, here).s, q = route.at(h), b = route.at(h + 9), yaw = q.yaw + wrap(b.yaw - q.yaw) * 0.6, v = min(1.4, abs(showSpeed) / FAST); f = (tall ? 62 : 46) + v * 20; rate = trip < 2.2 && !told ? 1.7 : 5 + v * 7; const back = 12 - v * 2.5, high = 5.2 - v * 1.6; { const c = { x: x - cos(yaw) * back, y: -side - sin(yaw) * back }, e = route.find(c, h - back), wide = route.half(e.s) + 0.4, k = abs(e.d) > wide && e.s > 60 ? route.at(e.s, clamp(e.d, -wide, wide)) : c; wantAt.set(k.x, high, -k.y); } wantLook.set(x + cos(yaw) * 14, tall ? 2.2 : 3.6, side - sin(yaw) * 14); }
-  else { f = tall ? 56 : 42; rate = 2.4; const dx = tall ? 0 : phase === 'auto' ? 1.5 : 2; wantAt.set(x - 15 + dx, 25, side * 0.6 + 6); wantLook.set(x + 1.5 + dx, 0, side * 0.6); }
+  else { f = tall ? 56 : 42; rate = 2.4; const to = phase === 'park' ? min(...lot.bays.filter(b => !b.occupied).map(b => b.x)) - x : 0, dx = (tall ? 0 : phase === 'auto' ? 1.5 : 2) + clamp((to - 10) * 0.45, 0, 8); // a space far ahead: look that way
+    wantAt.set(x - 15 + dx, 25, side * 0.6 + 6); wantLook.set(x + 1.5 + dx, 0, side * 0.6); }
   const a = snap || calm ? 1 : 1 - Math.exp(-rate * dt); at.lerp(wantAt, a); look.lerp(wantLook, a); fov += (f - fov) * a; snap = false;
   eye.position.copy(at); town.sky.position.set(at.x, 0, at.z); shake *= Math.exp(-9 * dt); if (shake > 0.02) { eye.position.x += sin(performance.now() / 14) * shake * 0.35; eye.position.y += cos(performance.now() / 11) * shake * 0.3; } eye.lookAt(look); if (eye.fov !== fov) { eye.fov = fov; eye.updateProjectionMatrix(); }
 }
@@ -369,7 +372,7 @@ function frame(now) {
   points.count = phase === 'auto' ? min(240, dots.length / 2) : 0; for (let i = 0; i < points.count; i++) points.setMatrixAt(i, M.makeTranslation(dots[i * 2], 0.62, -dots[i * 2 + 1])); points.instanceMatrix.needsUpdate = true;
   let n = 0; if (phase === 'auto' && plan) for (let i = 1, run = 0; i < plan.poses.length && n < 160; i++) { const a = Stack.footprintCentre(plan.poses[i - 1]), b = Stack.footprintCentre(plan.poses[i]); run += Stack.hyp(b[0] - a[0], b[1] - a[1]); if (run < 0.85) continue; run = 0; dashes.setMatrixAt(n++, M.compose(at2.set(b[0], 0.22, -b[1]), Q.setFromAxisAngle(UP, Math.atan2(b[1] - a[1], b[0] - a[0])), ONE)); } dashes.count = n; dashes.instanceMatrix.needsUpdate = true;
   goal.visible = !!target && (phase === 'park' || phase === 'auto'); free.forEach((g, i) => { const b = phase === 'park' && !target && lot.bays.filter(o => !o.occupied)[i]; g.visible = !!b; if (b) put(g, b.x, b.y, b.yaw); }); if (goal.visible) put(goal, target.center[0], target.center[1], target.yaw);
-  const text = (e, v) => { if (e.textContent !== v) e.textContent = v; }, sec = round(phase === 'road' ? trip : clock); text($('clock'), String(sec)); text($('clockword'), t(sec === 1 ? 'second' : 'seconds')); text($('bumps'), String(bumps)); text($('bumpword'), t(bumps === 1 ? 'bump' : 'bumps')); if (phase === 'park') { text($('count'), String(max(0, Math.ceil(left)))); $('count').classList.toggle('low', left < 15); } else if (job?.time && phase === 'road') { const rest = Jobs.timeLeft(job, trip); text($('count'), String(max(0, Math.ceil(rest)))); $('count').classList.toggle('low', rest < 15); }
+  const text = (e, v) => { if (e.textContent !== v) e.textContent = v; }, sec = round(phase === 'road' ? trip : clock); text($('clock'), String(sec)); text($('clockword'), t(sec === 1 ? 'second' : 'seconds')); text($('bumps'), String(bumps - bumped)); text($('bumpword'), t(bumps - bumped === 1 ? 'bump' : 'bumps')); if (phase === 'park') { text($('count'), String(max(0, Math.ceil(left)))); $('count').classList.toggle('low', left < 15); } else if (job?.time && phase === 'road') { const rest = Jobs.timeLeft(job, trip); text($('count'), String(max(0, Math.ceil(rest)))); $('count').classList.toggle('low', rest < 15); }
   if (phase === 'road') { text($('kmh'), String(round(abs(showSpeed) * 3.6))); $('bar').style.scale = `${boost} 1`; $('dash').classList.toggle('ready', boost > 0.3 || boosting); $('dash').classList.toggle('on', boosting); }
   { const t = now / 1000 - blinked, on = t < 0.13 || (t > 0.24 && t < 0.4); beams.forEach(b => { b.intensity = on ? 2600 : 430; b.distance = on ? 80 : 42; }); }
   listen(real, paused);
@@ -380,12 +383,12 @@ function frame(now) {
 const at2 = new T.Vector3();
 
 /* ---------- controls ---------- */
-$('go').onclick = begin; $('race').onclick = $('race2').onclick = () => named(() => enterRace()); $('rename').onclick = () => ask(() => {}); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('friend').onclick = () => named(() => enterRace(Net.invitation(place_))); $('send').onclick = sendLink; $('alone').onclick = () => { if (race.lobby) race.lobby.hurry(); else race.startAt = performance.now() + 3200; }; $('leave').onclick = () => { endRace(); title(); };
+$('go').onclick = begin; $('race').onclick = $('race2').onclick = () => named(() => enterRace()); $('rename').onclick = () => ask(() => {}); $('rematch').onclick = () => enterRace(race.room); $('park').onclick = () => { endRace(); drove = trip; held.clear(); show('road'); }; $('friend').onclick = () => named(() => enterRace(Net.invitation(place_))); $('send').onclick = sendLink; $('alone').onclick = () => { if (race.lobby) race.lobby.hurry(); else race.startAt = performance.now() + 3200; }; $('leave').onclick = $('quit').onclick = quit;
 $('typed').oninput = e => { const c = e.target.value = Net.clean(e.target.value); if (c.length === 4 && c !== race?.room) { e.target.blur(); joinRoom(c); } };
  $('horn').onpointerdown = honk; $('flash').onpointerdown = blink; $('missions').onclick = missions; $('mine2').onclick = myTurn; $('others').onclick = missions; $('home').onclick = () => { $('jobs').close(); if (job) quit(); };
  $('watch').onclick = straight; $('help').onclick = () => { if (phase === 'park') auto(); }; $('again').onclick = again; $('share').onclick = share;
 $('speed').onclick = () => { turbo = { 1: 4, 4: 8, 8: 1 }[turbo]; $('speed').textContent = t`${turbo}x speed`; }; $('sound').onclick = () => { sound = !sound; Sound.mute(!sound); $('sound').textContent = sound ? t('Sound on') : t('Sound off'); $('sound').setAttribute('aria-pressed', sound); };
-$('how').onclick = () => { held.clear(); $('about').showModal(); }; $('close').onclick = () => $('about').close();
+$('how').onclick = () => { held.clear(); $('about').showModal(); $('about').scrollTop = 0; }; $('close').onclick = () => $('about').close();
 const KEYS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'brake', ShiftLeft: 'turbo', ShiftRight: 'turbo' };
 addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) return; const k = KEYS[e.code], driving = phase === 'road' || phase === 'park'; if (driving && !e.repeat && !e.ctrlKey && !e.metaKey) { if (e.code === 'KeyH') return honk(); if (e.code === 'KeyL') return blink(); } if (e.code === 'KeyP' && phase === 'park') return auto(); if (!k || (!driving && phase !== 'title') || ((k === 'brake' || k === 'turbo') && !driving)) return; e.preventDefault(); if (phase === 'title') { if (k !== 'up') return; begin(); } document.activeElement?.blur?.(); held.add(k); });
 addEventListener('keyup', e => held.delete(KEYS[e.code])); addEventListener('blur', () => { held.clear(); if (stick) stick = { x: 0, y: 0 }; }); addEventListener('resize', resize);
@@ -398,4 +401,4 @@ function controls(joystick) { document.documentElement.classList.toggle('joystic
 $('mode').onclick = () => controls(!stick); { let last; try { last = localStorage.controls; } catch { /* private window */ } controls(last === 'joystick'); }
 
 PLACES.forEach((p, i) => { const b = document.createElement('button'); b.textContent = p.name; b.onclick = () => { if (i === place_) return; travel(i); title(); }; $('places').append(b); }); travel(0); traffickers(); build(); resize(); title(); addEventListener('hashchange', () => location.reload()); { const m = location.hash.match(/^#race-(\w{4})$/); if (m && Net.clean(m[1]) === m[1]) { invited = m[1]; travel(Net.roadOf(invited)); title(); $('where').textContent = t('Race your friend'); } } requestAnimationFrame(frame); Sound.fetchAll();
-window.GAME = { eye, body, tick: () => { stepHuman(); moveTraffic(DT); }, memory: () => [gl.info.memory.geometries, gl.info.memory.textures], state: () => ({ phase, me, speed, here, bumps, clock, codeClock, left, waiting, scanning, round: round_, near, combo, boost, boosting, trip, on: route === cut ? 'cut' : 'main', you, code, place: PLACES[place_].name, stick, calls: gl.info.render.calls, tris: gl.info.render.triangles }), put: (p, on = 'main') => { take(on === 'cut' ? cut : main); me = { ...p }; speed = 0; here = route.find(me).s; snap = true; }, lot: () => lot, race: () => race, enterRace, moveTraffic, stepRace, finishAt: () => S_FINISH, grid: () => S_AGAIN + 12, rival: () => rival, start: k => { round_ = k; build(); }, get route() { return route; }, get main() { return main; }, get cut() { return cut; }, traffic, parked, honk, blink, hold: k => held.add(k), drop: () => held.clear() };
+window.GAME = { eye, body, tick: () => { stepHuman(); moveTraffic(DT); }, memory: () => [gl.info.memory.geometries, gl.info.memory.textures], state: () => ({ phase, me, speed, here, bumps, clock, codeClock, left, waiting, scanning, round: round_, near, combo, boost, boosting, trip, on: route === cut ? 'cut' : 'main', you, code, place: PLACES[place_].name, stick, calls: gl.info.render.calls, tris: gl.info.render.triangles }), put: (p, on = 'main') => { take(on === 'cut' ? cut : main); me = { ...p }; lane = null; speed = 0; here = route.find(me).s; snap = true; }, lot: () => lot, race: () => race, enterRace, moveTraffic, stepRace, finishAt: () => S_FINISH, grid: () => S_AGAIN + 12, rival: () => rival, start: k => { round_ = k; build(); }, get route() { return route; }, get main() { return main; }, get cut() { return cut; }, traffic, parked, honk, blink, hold: k => held.add(k), drop: () => held.clear() };

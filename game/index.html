@@ -19,7 +19,7 @@
 
 <div id="hud"><b id="clock">0</b><span id="clockword">seconds</span><b id="bumps">0</b><span id="bumpword">bumps</span></div>
 <div id="dash"><p><b id="kmh">0</b> km/h</p><div><i id="bar"></i></div><button id="turbo" data-k="turbo">Turbo<kbd>Shift</kbd></button></div>
-<nav><button id="lang" lang="tr">Türkçe</button><button id="speed">4x speed</button><button id="mode">Use joystick</button><button id="sound" aria-pressed="true">Sound on</button><button id="how">How it works</button></nav>
+<nav><button id="lang" lang="tr">Türkçe</button><button id="speed">4x speed</button><button id="mode">Use joystick</button><button id="sound" aria-pressed="true">Sound on</button><button id="quit">Quit</button><button id="how">How it works</button></nav>
 <p id="shout" aria-live="polite"></p>
 <div id="phone" role="status"><b>Everyone</b><span id="message"></span></div>
 <div id="count" role="timer"></div><p id="gap"></p>
@@ -51,7 +51,7 @@
 <dialog id="who"><form method="dialog"><label for="name">What's your name?</label><input id="name" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Race</button><p>A nickname is fine. Your friends see it over your car.</p></form></dialog>
 <dialog id="jobs"><h2>Missions</h2><div id="list"></div><button id="home">Back to the start</button></dialog>
 <dialog id="about">
-  <h2>How does it park?</h2>
+  <h2 tabindex="-1" autofocus>How does it park?</h2>
   <ul>
     <li><b>It starts blind.</b> It learns the street with a simulated LiDAR. The blue-green marks are what it has really sensed.</li>
     <li><b>It never sees the painted lines.</b> It works out where a space is from the parked cars and the kerb.</li>

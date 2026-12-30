@@ -1,6 +1,6 @@
 # The game
 
-You drive to Taksim over the Galata Bridge, to Beşiktaş along the Bosphorus, to Kadıköy over the
+You drive to Taksim through the middle of the city, to Beşiktaş along the Bosphorus, to Kadıköy over the
 Bosphorus Bridge, up and down the hairpins of Galata, or round the square corners of Şişli, and then you have 75 seconds to park. Arrow keys, buttons or a joystick; Shift is turbo,
 H is the horn (the car in front hurries up) and L flashes the lights (it moves over if the other lane is free).
 

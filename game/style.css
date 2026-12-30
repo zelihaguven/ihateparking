@@ -12,7 +12,7 @@ button:hover,a:hover{background:#fff}button:active{transform:skewX(-6deg) transl
 button:focus-visible,a:focus-visible{outline:4px solid var(--cyan);outline-offset:3px}
 #go,#help,#again,#about a{background:var(--pink)}#go:hover,#help:hover,#again:hover,#about a:hover{background:#ff5c9f}
 #lobby,#result,#over,#signals,#dash,#hud,nav,#start,#places,#stick,#help,#pads,#phone,#count,#gap,#caption,#end,#shout{position:fixed;z-index:2;visibility:hidden;opacity:0;transition:opacity .25s}
-body.grid #lobby,body.road #signals,body.park #signals,body.result #result,body.over #over,body.over nav,body.job.timed.road #count,body.job.road #gap,body.grid nav,body.result nav,body.race.road #count,body.race.road #gap,body.title #start,body.title #places,.joystick body.road #stick,.joystick body.park #stick,body.title nav,body.road #dash,body.road #hud,body.road nav,body.park #hud,body.park nav,body.park #help,body.park #count,body.auto nav,body.auto #caption,body.end #end,#phone.on,#shout.on{visibility:visible;opacity:1}
+body.grid #lobby,body.road #signals,body.park #signals,body.result #result,body.over #over,body.over nav,body.job.timed.road #count,body.job.road #gap,body.grid nav,body.result nav,body.race.road #count,body.race.road #gap,body.title #start,body.title #places,.joystick body.road #stick,.joystick body.park #stick,body.title nav,body.road #dash,body.road #hud,body.road nav,body.park #hud,body.park nav,body.park #help,body.park #count,body.auto nav,body.auto #caption,body.end nav,body.end #end,#phone.on,#shout.on{visibility:visible;opacity:1}
 body::before{content:"";position:fixed;z-index:1;inset:0 0 auto;height:130px;background:linear-gradient(#140d33d9,#140d3300);pointer-events:none}body.title::before{display:none}body.end::before{height:300px}
 #hud{left:var(--edge);top:var(--top);display:flex;align-items:baseline;gap:7px;font-variant-numeric:tabular-nums}
 #hud b{font:400 36px/1 Anton}#hud span{margin-right:16px}
@@ -21,7 +21,7 @@ body::before{content:"";position:fixed;z-index:1;inset:0 0 auto;height:130px;bac
 #turbo{pointer-events:auto;font-size:19px;padding:7px 14px 8px;min-height:44px;opacity:.35;transition:opacity .2s;touch-action:none}#dash.ready #turbo{opacity:1;background:var(--cyan)}#dash.on #turbo{background:var(--pink)}#turbo kbd{font-size:13px;padding:4px 7px;margin-left:10px}
 nav{right:var(--edge);top:var(--top);display:flex;gap:4px}
 nav button{font:700 15px/1 Archivo;background:none;color:var(--ink);padding:0 12px;min-height:44px;transform:none}nav button:hover{background:#ffffff1f}
-#mode,#lang{display:none}body.title #lang{display:block}body.road #mode,body.park #mode,body.grid #mode{display:block}#speed{display:none}body.auto #speed{display:block;color:var(--cyan)}
+#mode,#lang,body.title #quit{display:none}body.title #lang{display:block}body.road #mode,body.park #mode,body.grid #mode{display:block}#speed{display:none}body.auto #speed{display:block;color:var(--cyan)}
 #start{left:50%;bottom:calc(var(--foot) + 8px);translate:-50% 0;display:flex;gap:10px;white-space:nowrap}
 #places{left:50%;bottom:calc(var(--foot) + 90px);translate:-50% 0;display:flex;gap:6px}
 #places button{font-size:19px;padding:8px 16px 9px;min-height:44px;color:var(--ink);background:#4a3f8a}#places button:hover{background:#6353b0}#places [aria-pressed=true],#places [aria-pressed=true]:hover{color:var(--night);background:var(--cyan)}
@@ -76,3 +76,5 @@ body.job:has(#phone.on) #gap{opacity:0}
 @media(pointer:coarse){#signals{left:14px;bottom:calc(var(--foot) + 158px);gap:8px;flex-direction:column}#signals button{width:72px;min-height:48px;padding:7px 4px 8px}.joystick #signals{bottom:calc(var(--foot) + 230px)}}
 @media(max-width:620px){#places{gap:4px}#places button{font-size:17px;padding:8px 9px 9px}}
 @media(pointer:coarse) and (max-height:520px){#signals{flex-direction:row}.joystick #signals{left:190px;bottom:calc(var(--foot) + 70px)}}
+h2:focus{outline:none}body.end nav :not(#quit){display:none}body.end nav{z-index:3}
+@media(min-width:621px){body.park #phone{left:var(--edge);top:calc(var(--top) + 62px);width:min(340px,30vw);translate:0 -14px}body.park #phone.on{translate:0 0}} /* over the houses, not over the space */
