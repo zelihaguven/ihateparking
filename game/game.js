@@ -236,16 +236,16 @@ const aimed = new T.Vector3();
 function mark(r) {
   const e = $('mark'), o = phase === 'road' && r.room ? r.others.filter(o => o.id && !o.left && o.p).sort((a, b) => Math.hypot(a.p.x - me.x, a.p.y - me.y) - Math.hypot(b.p.x - me.x, b.p.y - me.y))[0] : null; let on = false;
   if (o) { aimed.copy(o.g.position).applyMatrix4(eye.matrixWorldInverse); const side = aimed.x, behind = aimed.z > -3; if (!behind) aimed.applyMatrix4(eye.projectionMatrix); on = behind || abs(aimed.x) > 0.92;
-    if (on) { const at = behind ? 'v' : side < 0 ? '<' : '>', key = o.name + at; if (r.marked !== key) { r.marked = key; e.textContent = at === 'v' ? `▼ ${o.name}` : at === '<' ? `◀ ${o.name}` : `${o.name} ▶`; e.style.color = o.g.name4.colour; e.dataset.at = at; } e.style.left = behind ? `${50 + clamp(side * 3, -14, 14)}%` : ''; e.style.top = behind ? '' : `${clamp(50 - aimed.y * 50, 35, 58)}%`; } }
+    if (on) { const at = behind ? 'v' : side < 0 ? '<' : '>', key = o.name + at; if (r.marked !== key) { r.marked = key; e.textContent = at === 'v' ? `▼ ${o.name}` : at === '<' ? `◀ ${o.name}` : `${o.name} ▶`; e.style.color = o.g.name4.colour; e.dataset.at = at; } e.style.left = behind ? `${clamp(50 + side * 3, W > H ? max(36, 28500 / W) : 36, 64)}%` : ''; e.style.top = behind ? '' : `${clamp(50 - aimed.y * 50, 35, W > H ? 46 : 58)}%`; } }
   if (on) o.g.name4.visible = false; // the name once, not twice
   if (r.markOn !== on) { r.markOn = on; e.classList.toggle('on', on); }
 }
 /* a friend's car is where the friend is, but never inside my own: it is drawn beside it */
-function apart(o, p, dt) {
-  const m = Stack.footprintCentre(me), dx = p.x - m[0], dy = p.y - m[1], u = cos(me.yaw), w = sin(me.yaw), a = dx * u + dy * w, b = dy * u - dx * w, high = 1.8 + 1.2 * abs(sin(p.yaw - me.yaw)); let k = o.aside;
-  if (abs(a) >= 4.35 && !(k?.along && a * k.side < 4.35 && abs(b) < high) || abs(b) >= high) k = o.aside = null; else k = o.aside ??= high - abs(b) < 4.35 - abs(a) ? { along: false, side: sign(b) || 1 } : { along: true, side: sign(a) || 1 }; // the side it came from: the news of the bump is still on its way
-  let need = k ? (k.along ? 4.35 - a * k.side : high - b * k.side) : 0; if (need > 5.5) { o.aside = null; need = 0; } const to = k && need > 0 ? { x: need * k.side * (k.along ? u : -w), y: need * k.side * (k.along ? w : u) } : { x: 0, y: 0 };
-  const is = o.push ?? { x: 0, y: 0 }, ex = to.x - is.x, ey = to.y - is.y, far = Math.hypot(ex, ey), step = min(1, (need > 0 ? 30 : 5) * dt / max(far, 1e-6)); o.push = { x: is.x + ex * step, y: is.y + ey * step }; return { ...p, x: p.x + o.push.x, y: p.y + o.push.y }; // and back again without a jump
+function apart(o, p, dt) { // measured from my car in the picture (seen), which moves more smoothly than the one that is driven (me)
+  const m = Stack.footprintCentre(seen), dx = p.x - m[0], dy = p.y - m[1], u = cos(seen.yaw), w = sin(seen.yaw), a = dx * u + dy * w, b = dy * u - dx * w, high = 1.8 + 1.2 * abs(sin(p.yaw - seen.yaw)), now = performance.now(); let k = o.aside; if (k && now - k.t > 500) k = o.aside = null;
+  if (!k && abs(a) < 4.35 && abs(b) < high) k = o.aside = high - abs(b) < 4.35 - abs(a) ? { along: false, side: sign(b) || 1 } : { along: true, side: sign(a) || 1 }; // the side it came from, until the cars have been apart for a while: the news of the bump is still on its way
+  let need = k && abs(b) < high && (k.along ? a * k.side : abs(a)) < 4.35 ? (k.along ? 4.35 - a * k.side : high - b * k.side) : 0; if (need > 5.5) { o.aside = null; need = 0; } if (need > 0) k.t = now; const to = need > 0 ? { x: need * k.side * (k.along ? u : -w), y: need * k.side * (k.along ? w : u) } : { x: 0, y: 0 };
+  const is = o.push ?? { x: 0, y: 0 }, ex = to.x - is.x, ey = to.y - is.y, far = Math.hypot(ex, ey), step = min(12 * dt, 1, (need > 0 ? 12 : 4) * dt / max(far, 1e-6)); o.push = { x: is.x + ex * step, y: is.y + ey * step }; return { ...p, x: p.x + o.push.x, y: p.y + o.push.y }; // and back again without a jump
 }
 const sure = o => !o.id || performance.now() - o.heard < 1000 && performance.now() - (o.fresh ?? -1e9) > 1500; // no news about who passed whom from a friend we have just lost or found again
 /* the friend: how far away, and a word every time one of us gets past the other */
