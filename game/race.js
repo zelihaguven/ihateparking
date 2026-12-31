@@ -15,7 +15,7 @@ export const racer = (seat, from, who) => ({ seat, on: 'main', ...slot(seat, fro
 
 /* how far along the race a place on either road is, measured on the main road */
 export const progress = (r, { main, cut }) => r.on === 'main' ? r.s : r.s < cut.from ? r.s : r.s > cut.to ? r.s - cut.to + main.to : main.from + (r.s - cut.from) / (cut.to - cut.from) * (main.to - main.from);
-export const order = (all, roads) => [...all].sort((a, b) => (a.done || 1e9) - (b.done || 1e9) || (a.done ? a.seat - b.seat : progress(b, roads) - progress(a, roads))); // a tie: the same order on every screen
+export const order = (all, roads) => [...all].sort((a, b) => !!(a.left && !a.done) - !!(b.left && !b.done) || (a.done || 1e9) - (b.done || 1e9) || (a.done ? 0 : Math.round(progress(b, roads) * 2) - Math.round(progress(a, roads) * 2)) || a.seat - b.seat); // a tie: the same order on every screen. Who has lost the connection keeps its place, who has left is last
 
 /* everything on this racer's road that it could run into: { s, d, v along the road, it } */
 function around(r, { traffic, parked }, all) {
@@ -58,13 +58,37 @@ export function moveOver(c, others) {
   const to = c.d < -3 ? -1.65 : -4.55; if (others.some(o => o !== c && abs(o.s - c.s) < 10 && abs(o.d + (o.off ?? 0) - to) < 2)) return false;
   c.off = (c.off || 0) + c.d - to; c.d = to; return true;
 }
+/* the same traffic for everybody in a race: car k of lane d follows a timetable that starts with the race. t may be negative: before the start */
+export const FLOW = d => (abs(d) < 3 ? 12.5 : 10.5), timetable = (d, k, t) => k * 46 + (Math.imul(k * 31 + (d * 100 | 0), 0x9E3779B1) >>> 0) % 1000 / 50 - sign(d) * FLOW(d) * t;
+export function dueCars(d, t, low, high, from) { // the cars of one lane between two places
+  const out = [], shift = timetable(d, 0, t) - timetable(d, 0, 0); for (let k = Math.floor((low - shift) / 46) - 1; k * 46 + shift < high; k++) { const s = timetable(d, k, t), first = timetable(d, k, 0); if (s > low && s < high && !(d < 0 && first > from - 35 && first < from + 75)) out.push({ d, k, s }); } return out; // nobody stands on the grid
+}
 function roads(r, { main, cut }) { // onto the short cut and off it again
   if (r.on === 'main' && r.short && r.s >= main.from && r.s < main.from + 25) { r.on = 'cut'; r.s += cut.from - main.from; r.short = false; } else if (r.on === 'cut' && r.s >= cut.to) { r.on = 'main'; r.s += main.to - cut.to; }
 }
-/* somebody else's car: go on as it was going, and slip towards what it last told us */
-export function follow(r, dt, world) {
-  const n = r.news; if (!n) return; n.age += dt; if (n.on !== r.on) { r.on = n.on; r.s = n.s; r.d = n.d; }
-  const k = 1 - Math.exp(-dt * 6), s = n.s + n.v * min(n.age, 0.8), d = n.d; if (abs(s - r.s) > 30) r.s = s; r.v += (n.v - r.v) * k; const was = r.d; r.s += r.v * dt + (s - r.s) * k; r.d += (d - r.d) * k; r.lean += ((r.d - was) / max(dt, 0.005) - r.lean) * min(1, dt * 7);
-  for (const c of r.on === 'main' ? world.traffic : world.parked) if (c.s > -50 && !c.hurt && abs(c.s - r.s) < 4 && abs(c.d - r.d) < 1.7) knock(c, sign(c.d - r.d) || 1);
+/* ---------- somebody else's car ----------
+ * What it told us is a little old. From how old it is follows where the car must be now; so it is drawn where it really is.
+ * When the next word comes and says something else, the car does not jump: the difference (r.off) melts away. */
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), lean = r => Math.atan2(r.lean, max(6, r.v)) * 0.9;
+export const news = r => [r.on === 'cut' ? 1 : 0, +r.s.toFixed(2), +r.d.toFixed(2), +(r.v * Math.cos(r.yaw ?? 0)).toFixed(2), +(r.yaw ?? lean(r)).toFixed(3), +r.done.toFixed(2)];
+function reckon(n, now, { main, cut }) {
+  const road = n.on === 'cut' ? cut : main, age = max(-200, now - n.at) / 1000, hold = n.done ? 0.3 : 1.2, roll = n.done ? 0.8 : 5, late = Math.exp(min(0, hold - age) / roll), go = min(age, hold) + roll * (1 - late), a = min(age, 0.4), slower = n.v > 0 ? max(n.pull, -n.v / 0.4) : 0; // nothing heard for a while: it goes on, slower and slower; behind the finish it stops soon
+  const s = min(road.length ?? 1e9, n.s + n.v * go + slower * a * (go - a / 2)), wide = max(road.half(s) - 1, abs(n.d)), d = clamp(n.d + n.side * min(age, 0.3), -wide, wide), q = road.at(s, d); return { on: n.on, s, d, v: age > hold ? n.v * late : max(0, n.v + slower * a) || min(0, n.v), x: q.x, y: q.y, yaw: q.yaw + n.yaw };
 }
-export const pose = (r, { main, cut }) => { const q = (r.on === 'cut' ? cut : main).at(r.s, r.d); return { x: q.x, y: q.y, yaw: q.yaw + Math.atan2(r.lean, max(6, r.v)) * 0.9 }; };
+const less = (a, b) => a * b <= 0 ? 0 : abs(a) < abs(b) ? a : b;
+export function hear(r, n, now, world) {
+  const o = r.news, gap = o ? (n.at - o.at) / 1000 : 0; if (o && gap <= 0) return; const same = o && o.on === n.on && gap > 0.02 && gap < 0.5; const pull = same ? (n.v - o.v) / gap : 0; n.pull = pull < -25 ? 0 : clamp(pull, -16, 11); /* a bump, not the brakes: that is over */ n.side = !same ? 0 : gap < 0.06 ? o.side : abs(n.yaw) > 0.5 && abs(n.yaw) < 2.6 ? clamp((n.d - o.d) / gap, -15, 15) : less((n.d - o.d) / gap, n.v * Math.tan(clamp(n.yaw, -0.5, 0.5))); // it goes on sideways only if it points there: a push is over at once
+ 
+  if (r.p) { const is = reckon(n, now, world), was = o ? reckon(o, now, world) : { ...r.p, x: r.p.x - (r.off?.x ?? 0), y: r.p.y - (r.off?.y ?? 0) }, x = (r.off?.x ?? 0) + was.x - is.x, y = (r.off?.y ?? 0) + was.y - is.y; r.off = Math.hypot(x, y) > 40 ? null : { x, y, yaw: wrap((r.off?.yaw ?? 0) + was.yaw - is.yaw) }; }
+  r.news = n;
+}
+export function follow(r, now, world) {
+  const q = reckon(r.news, now, world); Object.assign(r, { on: q.on, s: q.s, d: q.d, v: q.v, yaw: r.news.yaw });
+  if (r.on === 'cut') { for (const c of world.parked) if (!c.hurt && abs(c.s - r.s) < 4 && abs(c.d - r.d) < 1.7) knock(c, 1); return; }
+  for (const c of world.traffic) { const side = c.d + (c.off ?? 0) - r.d; if (c.s > -50 && abs(c.s - r.s) < 5.5 && abs(side) < 2) { c.slip = (sign(side) || 1) * 5; c.hurt = max(c.hurt || 0, 0.3); } } // on its own screen it went round this car or pushed it: here the car makes way
+}
+export function pose(r, { main, cut }, dt = 0) {
+  const q = (r.on === 'cut' ? cut : main).at(r.s, r.d), o = r.off, p = { x: q.x, y: q.y, yaw: q.yaw + (r.news ? r.yaw : lean(r)) }; if (!o) return p;
+  const k = Math.exp(-5 * dt), c = Math.cos(p.yaw), s = Math.sin(p.yaw), melt = (e, pace) => e * max(k, 1 - (pace + max(0, abs(e) - 4) * 1.5) * dt / max(abs(e), 1e-6)), a = melt(o.x * c + o.y * s, min(6, 1.5 + abs(r.v) * 0.6)), b = melt(o.y * c - o.x * s, r.news && abs(Math.sin(r.yaw)) > 0.4 ? 8 : min(2.5, 1 + abs(r.v) * 0.2)); o.x = a * c - b * s; o.y = a * s + b * c; o.yaw *= k; // never faster than a car could do it, and never backwards while it drives on
+  if (Math.hypot(o.x, o.y) < 0.01 && abs(o.yaw) < 0.002) r.off = null; return { x: p.x + o.x, y: p.y + o.y, yaw: p.yaw + o.yaw };
+}

@@ -61,7 +61,7 @@ body.grid:has(#room:not([hidden])) nav{visibility:hidden;opacity:0}
 #gap{left:50%;top:calc(var(--top) + 90px);translate:-50% 0;white-space:nowrap;font-size:20px;text-shadow:0 0 10px var(--night),0 0 4px var(--night);pointer-events:none}
 #duel{white-space:pre-line;font-size:21px;color:var(--cyan)}#duel:not(:empty){margin-top:10px}#as b{color:var(--cyan)}#rename{font:700 15px/1 Archivo;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:0 8px;min-height:44px;transform:none}
 #who{background:#140d33;color:var(--ink);width:min(460px,calc(100vw - 24px));text-align:center}#who label{display:block;font:400 clamp(30px,4vw,40px)/1.1 Anton;margin-bottom:18px}#name{display:block;width:100%;height:60px;font:400 30px/1 Anton;text-align:center;border:0;border-radius:0;color:var(--night);background:var(--ink)}#name:focus-visible{outline:4px solid var(--cyan);outline-offset:3px}#who button{background:var(--pink);width:100%;margin:14px 0 16px;font-size:26px}#who button:hover{background:#ff5c9f}#who p{margin:0}
-@media(max-width:620px){#gap{top:calc(var(--top) + 140px);font-size:18px}}
+@media(max-width:620px){#gap{top:calc(var(--top) + 154px);font-size:18px}}
 #table li span:last-child{white-space:nowrap}
 @media(max-height:520px){#room p{line-height:1.2}#as{margin-top:0!important}#rename{min-height:32px}#room footer{margin:8px 0 4px}#typed{height:40px}#duel:not(:empty){margin-top:2px}}
 #missions{background:#a97bff}#missions:hover{background:#c2a1ff}
@@ -78,5 +78,9 @@ body.job:has(#phone.on) #gap{opacity:0}
 @media(pointer:coarse) and (max-height:520px){#count{top:calc(var(--top) + 26px);font-size:60px}body.park:has(#phone.on) #signals{visibility:hidden;opacity:0}#signals{flex-direction:row}.joystick #signals{left:auto;right:14px;bottom:var(--foot)}.joystick #stick{bottom:var(--foot)}body:not(.park) #phone{top:calc(var(--top) + 34px)}}
 h2:focus{outline:none}body.end nav :not(#quit){display:none}body.end nav{z-index:3}
 @media(min-width:621px){body.park #phone{left:var(--edge);top:calc(var(--top) + 62px);width:min(340px,30vw);translate:0 -14px}body.park #phone.on{translate:0 0}} /* over the houses, not over the space */
-@media(min-width:621px) and (max-width:1020px){#count{top:calc(var(--top) + 30px)}body.job.timed.road #phone,body.race.road #phone{top:calc(var(--top) + 122px)}body.job.road:not(.timed) #gap{top:calc(var(--top) + 40px)}} /* below the buttons */
+@media(min-width:621px) and (max-width:1020px){#count{top:calc(var(--top) + 30px)}body.job.timed.road #phone,body.race.road #phone{top:calc(var(--top) + 122px)}body.job.road:not(.timed) #gap{top:calc(var(--top) + 40px)}body.race.road #gap{top:calc(var(--top) + 118px)}} /* below the buttons */
 #shout{z-index:4}
+@media(max-height:520px){body.race.road:has(#shout.on) #gap{opacity:0}} /* no room for both */
+body.title.invited #friend,body.title.invited #race{display:none} /* the big button is the friend's race */
+@media(max-height:520px){body.result nav{flex-direction:column;align-items:flex-end}#result{left:var(--edge);translate:0 -50%;width:min(480px,calc(100vw - 190px))}} /* the buttons stand beside the panel */
+#mark{position:fixed;z-index:2;display:none;font:400 24px/1 Anton;-webkit-text-stroke:6px var(--night);paint-order:stroke fill;pointer-events:none;white-space:nowrap}body.race.road #mark.on{display:block}#mark[data-at=v]{bottom:calc(var(--foot) + 2px);translate:-50% 0}#mark[data-at='<']{left:10px}#mark[data-at='>']{right:10px} /* where the friend is when the picture does not show it */

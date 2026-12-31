@@ -49,7 +49,7 @@ const tinted = (geometry, colour, rough) => { const g = geometry.clone(), c = ne
 export const trim = new T.MeshStandardMaterial({ vertexColors: true, envMapIntensity: 1 }); // the fourth colour number is the roughness
 trim.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vColor.a;'); };
 const glow = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), paints = new Map(), cache = new Map();
-const paint = colour => { if (!paints.has(colour)) paints.set(colour, new T.MeshPhysicalMaterial({ color: colour, roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 })); return paints.get(colour); };
+const paint = colour => { if (!paints.has(colour)) { const m = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.42, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.08 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse = min(reflectedLight.directDiffuse, diffuseColor.rgb * 0.4); reflectedLight.directSpecular = min(reflectedLight.directSpecular, diffuseColor.rgb * 0.15); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.08));'); }; paints.set(colour, m); } /* in my headlights a blue car stays blue */ return paints.get(colour); };
 function pieces(kind, { stripes = false, sign = false, lit = false, far = false }) {
   const key = [kind, stripes, sign, lit, far].join(); if (cache.has(key)) return cache.get(key);
   const m = models[kind + (far ? '_far' : '')], rest = [], light = [];
